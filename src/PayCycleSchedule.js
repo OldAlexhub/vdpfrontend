@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, apiUrl } from './api';
 import { Icon } from './ui';
 import './PayCycleSchedule.css';
 
@@ -61,7 +61,7 @@ export default function PayCycleSchedule({ onSessionExpired, headingLevel = 2 })
       <div><h3>{displayedYear ? displayedYear + ' payment calendar' : 'Payment calendar'}</h3><p>{current ? current.cycles.length + ' cycles, including dates that cross into adjacent years.' : 'Generated automatically from the shared schedule.'}</p></div>
       <div className="pay-calendar-actions">
         {schedule && <div className="pay-year-control"><label htmlFor="pay-schedule-year">Year</label><select id="pay-schedule-year" value={displayedYear} onChange={(event) => setRequestedYear(Number(event.target.value))}>{Array.from({ length: schedule.lastYear - schedule.firstYear + 1 }, (_, index) => schedule.firstYear + index).map((year) => <option value={year} key={year}>{year}</option>)}</select></div>}
-        <a className="pay-source-link" href="/api/staff/pay-cycles/source" target="_blank" rel="noreferrer"><Icon name="document" width="17" height="17" />2026 source schedule</a>
+        <a className="pay-source-link" href={apiUrl('/staff/pay-cycles/source')} target="_blank" rel="noreferrer"><Icon name="document" width="17" height="17" />2026 source schedule</a>
       </div>
     </div>
 

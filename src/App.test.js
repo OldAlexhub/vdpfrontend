@@ -67,6 +67,6 @@ test('switching portals clears and hides a previously revealed password', async 
 test('server connection failures leave the login form available', async () => {
   global.fetch.mockRejectedValueOnce(new Error('offline'));
   render(<App />);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Check that the local server is running');
+  expect(await screen.findByRole('alert')).toHaveTextContent('We could not connect to Compass Finance');
   expect(screen.getByRole('form', { name: 'Staff sign in' })).toBeInTheDocument();
 });
