@@ -1,4 +1,5 @@
-const configuredBase = (process.env.REACT_APP_API_BASE_URL || '').replace(/\/+$/, '');
+const configuredUrl = (process.env.REACT_APP_API_URL?.trim() || process.env.REACT_APP_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
+const configuredBase = configuredUrl && (configuredUrl.endsWith('/api') ? configuredUrl : `${configuredUrl}/api`);
 export const apiUrl = path => `${configuredBase || '/api'}${path}`;
 export const apiCredentials = configuredBase ? 'include' : 'same-origin';
 export async function api(path, options = {}) {
