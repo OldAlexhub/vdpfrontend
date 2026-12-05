@@ -1,0 +1,24 @@
+.settings-page { max-width: 1120px; margin: 0 auto; color: #244b5f; }
+.settings-page h1 { margin: 18px 0; font-size: 1.9rem; }.settings-page h2 { font-size: 1.15rem; }.settings-page p { font-size: .86rem; line-height: 1.6; }
+.settings-page button, .provider-access button { padding: 8px 12px; border: 1px solid #cadbdf; border-radius: 5px; background: #fff; color: #285c68; font: inherit; font-size: .82rem; cursor: pointer; }
+.settings-page button:disabled, .provider-access button:disabled { opacity: .55; cursor: default; }
+.settings-page .settings-primary { background: #087c82; border-color: #087c82; color: white; }
+.settings-tabs, .settings-actions, .settings-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }.settings-toolbar h2 { margin-right: auto; }
+.settings-tabs button[aria-pressed=true] { background: #087c82; color: white; }
+.settings-card { padding: 22px; background: #fff; border: 1px solid #dce6eb; border-radius: 7px; margin: 18px 0; }
+.settings-form { max-width: 700px; }.settings-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.settings-form label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: .84rem; }
+.settings-form input:not([type=checkbox]) { padding: 9px; border: 1px solid #c5d5dc; border-radius: 4px; width: 100%; min-width: 0; box-sizing: border-box; font: inherit; }
+.settings-form .settings-check { flex-direction: row; align-items: center; gap: 9px; }.settings-check input { width: 16px; height: 16px; accent-color: #087c82; }
+.settings-permissions { width: 100%; max-width: 500px; border-collapse: collapse; text-align: left; font-size: .84rem; }.settings-permissions caption { text-align: left; margin: 15px 0 8px; font-weight: 600; }
+.settings-permissions th, .settings-permissions td { padding: 8px 10px; border: 1px solid #dce6eb; }.settings-permissions th { background: #f5f8fa; font-weight: 500; }
+.settings-table-scroll { overflow-x: auto; }.settings-users { width: 100%; border-collapse: collapse; background: white; text-align: left; font-size: .83rem; }.settings-users th, .settings-users td { border-bottom: 1px solid #dce6eb; padding: 12px; }.settings-users small { display: block; margin-top: 4px; color: #667f8b; font-weight: normal; }.settings-users button { margin: 3px; }.settings-users thead { background: #f3f7f9; }
+.settings-notice { background: #edf6f0; padding: 12px; border-radius: 6px; }.settings-division-list { max-height: 240px; overflow-y: auto; border: 1px solid #dce6eb; padding: 10px; }
+.account-menu { position: relative; }.account-name-button { display: flex; flex-direction: column; align-items: start; border: 0; background: transparent; color: #244b5f; padding: 5px 8px; cursor: pointer; font: inherit; font-size: .86rem; }.account-name-button span { font-size: .74rem; color: #70848e; margin-top: 3px; }
+.account-dropdown { position: absolute; z-index: 30; top: 100%; right: 0; min-width: 165px; border: 1px solid #d4e2e5; background: white; box-shadow: 0 5px 18px #17344118; border-radius: 6px; padding: 5px; }.account-dropdown button { width: 100%; text-align: left; border: 0; background: white; color: #244b5f; padding: 10px; cursor: pointer; }.account-dropdown button:hover { background: #edf6f3; }
+.password-required { max-width: 560px; padding: 32px 20px; }.password-required .settings-card { margin-top: 35px; }
+.provider-access { margin: 20px 0; padding: 18px; border: 1px solid #dce6eb; border-radius: 7px; background: white; }.provider-access h3 { margin: 0 0 10px; }.provider-access p { font-size: .85rem; }.provider-access dl { display: flex; gap: 18px; flex-wrap: wrap; font-size: .86rem; }.provider-access dd { margin: 5px 0 0; }
+.workspace-section-toggle[hidden], .asset-type-navigation[hidden], .contract-upload[hidden] { display: none; }
+@media(max-width:600px) { .settings-card { padding: 14px; }.settings-users { min-width: 610px; }.settings-page h1 { font-size: 1.6rem; } }
+
+.template-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

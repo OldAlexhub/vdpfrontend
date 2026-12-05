@@ -1,0 +1,23 @@
+.tui-settings { margin: 12px 0; min-width: 0; }
+.engine-editor .tui-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; width: fit-content; margin: 0 0 8px; font-size: .86rem; color: #244b5f; cursor: pointer; }
+.engine-editor .tui-toggle input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: #17627d; }
+.tui-toggle span { color: #647b89; font-size: .75rem; font-weight: normal; }
+.tui-method { max-width: 320px; margin-bottom: 10px; }
+.tui-table-scroll { width: 100%; max-width: 700px; overflow-x: auto; }
+.tui-tier-table { width: 100%; min-width: 300px; table-layout: fixed; border-collapse: collapse; font-size: .8rem; text-align: left; }
+.tui-tier-table th, .tui-tier-table td { padding: 7px 9px; border: 1px solid #dce6eb; white-space: normal; }
+.tui-tier-table th { color: #3d596a; background: #f5f8fa; font-weight: 500; }
+.tui-tier-table td { background: #fff; }
+.tui-tier-table small { font-size: .7rem; font-weight: normal; color: #647b89; }
+.engine-editor .tui-tier-table input { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; min-height: 32px; font-size: .85rem; border: 1px solid #c5d5dc; border-radius: 4px; color: #203e51; }
+.engine-editor .tui-tier-table th input { max-width: 70px; }
+.tui-settings .contract-table-note { max-width: 700px; margin: 7px 0; color: #647b89; font-size: .75rem; line-height: 1.5; }
+.tui-history p { font-size: .8rem; }
+@media (max-width: 600px) { .tui-tier-table th, .tui-tier-table td { padding: 6px; } }
+
+.contract-core-scroll { max-width: 740px; }
+.contract-core-routes { min-width: 740px; }
+.contract-core-routes .core-route-id { width: 110px; }
+.contract-core-routes .core-route-days { width: 250px; }
+.contract-core-routes .core-route-time { width: 140px; }
+.contract-core-routes .core-route-action { width: 100px; }

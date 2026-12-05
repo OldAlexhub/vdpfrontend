@@ -1,0 +1,93 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import Settings from './Settings';
+import AccountMenu from './AccountMenu';
+import ProviderAccess from './ProviderAccess';
+import Contracting from './Contracting';
+import { PermissionContext } from './Permissions';
+import App from './App';
+
+const response = (value) => ({ ok: true, status: 200, json: async () => value });
+const admin = { id: 'admin', role: 'staff', username: 'admin', displayName: 'Administrator', permissions: ['users.manage', 'settings.manage'] };
+afterEach(() => jest.restoreAllMocks());
+
+test('clicking the account name exposes Settings and Escape closes the menu', () => {
+  const onSettings = jest.fn(); render(<AccountMenu user={admin} onSettings={onSettings} />);
+  const button = screen.getByRole('button', { name: /Administrator/ });
+  fireEvent.click(button); fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }));
+  expect(onSettings).toHaveBeenCalledTimes(1); expect(button).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button); fireEvent.keyDown(button, { key: 'Escape' }); expect(button).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('staff creation submits selected permissions and division scope; video toggle preserves its URL and requirement', async () => {
+  let settings = { version: 1, introVideo: { videoId: 'M7lc1UVf-VE', enabled: true, required: true } };
+  global.fetch = jest.fn(async (url, options) => {
+    if (url === '/api/staff/settings' && options.method === 'PUT') { settings = { ...JSON.parse(options.body), version: 2 }; return response(settings); }
+    if (url === '/api/staff/settings') return response(settings);
+    return response({ users: [], permissions: [], divisions: [{ id: 'division', name: 'Division 13' }] });
+  });
+  render(<Settings user={admin} onBack={jest.fn()} onUserUpdated={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Create staff user' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alex Staff' } });
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'alexstaff' } });
+  fireEvent.click(screen.getByLabelText('Edit Contracting'));
+  expect(screen.getByLabelText('View Contracting')).toBeChecked();
+  fireEvent.click(screen.getByLabelText('All divisions'));
+  fireEvent.click(await screen.findByLabelText('Division 13'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save account' }));
+  await screen.findByText(/Staff user alexstaff created/);
+  const creation = global.fetch.mock.calls.find(([, options]) => options.method === 'POST');
+  expect(JSON.parse(creation[1].body)).toMatchObject({ username: 'alexstaff', divisionIds: ['division'], permissions: expect.arrayContaining(['contracts.view', 'contracts.edit']) });
+  fireEvent.click(screen.getByRole('button', { name: 'Signing video' }));
+  const toggle = await screen.findByLabelText('Show video before signing'); fireEvent.click(toggle);
+  expect(screen.getByLabelText('Require watching to the end')).toBeChecked();
+  expect(screen.getByLabelText('YouTube video URL')).toHaveValue('https://www.youtube.com/watch?v=M7lc1UVf-VE');
+  fireEvent.click(screen.getByRole('button', { name: 'Save video settings' }));
+  await screen.findByText(/Video settings saved/);
+  const save = global.fetch.mock.calls.find(([, options]) => options.method === 'PUT');
+  expect(JSON.parse(save[1].body)).toMatchObject({ expectedVersion: 1, introVideo: { enabled: false, required: true, videoId: 'M7lc1UVf-VE' } });
+});
+
+test('Contracting profile setup creates provider access with the server-resolved Orion username', async () => {
+  const identity = { orionId: 'internal-record-uuid', providerNumber: '1032' };
+  const owner = { id: 'provider', key: 'provider:provider', name: 'Example Transit', type: 'provider', hasOperations: true };
+  global.fetch = jest.fn(async (url, options) => {
+    if (url.endsWith('/contracting')) return response({ payees: [owner] });
+    if (url.includes('/contracts?')) return response({ owner, owners: [owner], view: { schedules: [], agreements: [], today: '2026-12-04', on: '2026-12-04' } });
+    return response(options.method === 'POST' ? { created: true, account: { id: 'account', username: '1032', links: [{}], active: true, mustChangePassword: true } } : { identity, account: null });
+  });
+  render(<PermissionContext.Provider value={{ ...admin, permissions: [...admin.permissions, 'contracts.view'] }}><Contracting division={{ id: 'division', code: 'DIV_13' }} view="contracts" onSessionExpired={jest.fn()} /></PermissionContext.Provider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Example Transit', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Create provider access' }));
+  await screen.findByText(/Access created. Temporary password: 12345678/);
+  expect(screen.getByText('1032')).toBeInTheDocument();
+  expect(screen.queryByText('internal-record-uuid')).not.toBeInTheDocument();
+  expect(global.fetch.mock.calls.find(([, options]) => options.method === 'POST')[1].body).toBe('{}');
+});
+
+test('switching divisions clears the previous Orion username while the selected division loads', async () => {
+  let resolveNext;
+  global.fetch = jest.fn(async url => url.includes('/division-two/') ? new Promise(resolve => { resolveNext = resolve; }) : response({ identity: { orionId: 'austin-id', providerNumber: '13002' }, account: null }));
+  const view = divisionId => <PermissionContext.Provider value={admin}><ProviderAccess divisionId={divisionId} providerId="provider" /></PermissionContext.Provider>;
+  const { rerender } = render(view('division-one'));
+  await screen.findByText('13002');
+  rerender(view('division-two'));
+  expect(screen.queryByText('13002')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Create provider access' })).not.toBeInTheDocument();
+  resolveNext(response({ identity: { orionId: 'pennsylvania-id', providerNumber: '12002' }, account: null }));
+  expect(await screen.findByText('12002')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create provider access' })).toBeEnabled();
+});
+
+test('first-login password change prevents provider workspace reads until the password is replaced', async () => {
+  const provider = { id: 'provider-user', role: 'provider', displayName: 'First Transit', username: '1032', permissions: [], mustChangePassword: true };
+  global.fetch = jest.fn(async (url, options) => response(url === '/api/auth/session' ? { user: provider } : url === '/api/auth/change-password' ? { user: { ...provider, mustChangePassword: false } } : { profiles: [] }));
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([url]) => url === '/api/provider/profile')).toBe(false);
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-private-password' } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'new-private-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  expect(await screen.findByRole('heading', { name: 'Welcome, First Transit' })).toBeInTheDocument();
+  await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url === '/api/provider/profile')).toBe(true));
+  expect(screen.queryByText('Staff & provider access')).not.toBeInTheDocument();
+});

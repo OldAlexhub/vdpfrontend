@@ -1,0 +1,9 @@
+{
+  "short_name": "Compass Finance",
+  "name": "Compass Finance",
+  "icons": [{ "src": "compass.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#103840",
+  "background_color": "#f7f9fb"
+}

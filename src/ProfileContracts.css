@@ -1,0 +1,60 @@
+.profile-contracts { margin: 24px 0; padding: 18px 20px; border: 1px solid #dce6eb; border-radius: 10px; background: #fff; }
+.profile-contract-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.profile-contract-heading h3 { margin: 0; font-size: 1rem; }
+.profile-contracts > p { color: #586d80; line-height: 1.5; font-size: .82rem; }
+.profile-contract-owner { margin: 6px 0 14px; }
+.contract-badge { display: inline-block; margin: 5px 0; padding: 5px 9px; border-radius: 6px; background: #eef4f7; color: #506575; font-size: .72rem; line-height: 1.4; font-weight: 600; }
+.contract-attention { color: #905414; background: #fff3d9; }
+.profile-contract-selectors { display: flex; align-items: end; gap: 18px; flex-wrap: wrap; }
+.profile-contracts label { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; color: #426174; }
+.profile-contract-selectors > label { flex: 1; min-width: 0; }
+.profile-contracts select, .profile-contracts input { max-width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid #c5d5dc; border-radius: 5px; background: white; color: #203e51; font: inherit; font-size: .85rem; }
+.profile-contract-selectors button, .profile-contract-tabs button { padding: 8px 12px; border: 1px solid #cadbe1; border-radius: 5px; background: white; color: #264f60; font: inherit; font-size: .8rem; cursor: pointer; }
+.profile-contract-date { font-size: .78rem; color: #526e7d; padding-bottom: 10px; }
+.profile-contract-date summary { cursor: pointer; }
+.profile-contract-date form { display: flex; align-items: end; gap: 8px; margin-top: 8px; }
+.profile-contract-tabs { display: flex; gap: 4px; margin: 14px 0 0; padding-bottom: 10px; border-bottom: 1px solid #dce6eb; }
+.profile-contract-tabs [aria-pressed=true] { background: #087c82; color: white; border-color: #087c82; }
+.profile-contracts .engine-versions { margin: 0; border: 0; border-radius: 0; background: #fff; }
+.profile-contracts .engine-version-summary { padding: 9px 0; }
+.profile-contracts .engine-version-summary > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.profile-contracts .engine-version-summary strong, .profile-contracts .engine-version-summary span { font-size: .75rem; line-height: 1.5; }
+.profile-contracts .engine-editor { padding: 0; border: 0; }
+.profile-contracts .contract-entry-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: 1px solid #dce6eb; border-radius: 6px; overflow: hidden; text-align: left; }
+.contract-field-column { width: 42%; }
+.profile-contracts .contract-entry-table th, .profile-contracts .contract-entry-table td { padding: 7px 10px; border: 0; border-bottom: 1px solid #e4ebef; font-size: .8rem; line-height: 1.4; vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
+.profile-contracts .contract-entry-table tr:last-child > * { border-bottom: 0; }
+.profile-contracts .contract-entry-table th { background: #f5f8fa; color: #3d596a; font-weight: 500; }
+.profile-contracts .contract-entry-table td { background: #fff; color: #244b5f; }
+.profile-contracts .contract-entry-table input, .profile-contracts .contract-entry-table select, .profile-contracts .contract-entry-table textarea { width: 100%; padding: 7px 9px; min-height: 34px; font-size: .85rem; border-color: #c5d5dc; color: #203e51; }
+.profile-contracts .contract-entry-table textarea { min-height: 60px; line-height: 1.4; }
+.profile-contracts .contract-date-input { max-width: 180px; }
+.contract-fixed-value { color: #607887; font-size: .78rem; }
+.contract-mileage-bands { display: block; margin-top: 3px; font-size: .72rem; }
+.contract-rate-value { display: flex; align-items: center; gap: 7px; }
+.profile-contracts .contract-rate-value input { width: 115px; flex: 0 1 115px; font-variant-numeric: tabular-nums; text-align: right; }
+.contract-rate-unit { color: #637a88; font-size: .78rem; overflow-wrap: anywhere; }
+.profile-contracts .contract-table-note { margin: 7px 0; color: #647b89; font-size: .75rem; line-height: 1.5; }
+.contract-extra { border-bottom: 1px solid #e4ebef; }
+.contract-extra > summary { padding: 10px 0; color: #436071; font-size: .8rem; font-weight: 500; cursor: pointer; }
+.contract-extra > summary > span { margin-left: 8px; color: #7a8d98; font-size: .73rem; font-weight: 400; }
+.contract-extra[open] { padding-bottom: 8px; }
+.contract-price-history { font-size: .78rem; color: #526e7d; }
+.contract-price-history summary { cursor: pointer; padding: 5px 0; }
+.profile-contracts .engine-fuel-prices { margin: 4px 0; padding: 5px 0; border: 0; }
+.profile-contracts .engine-edit-actions { gap: 8px; margin-top: 14px; }
+.profile-contracts .engine-edit-actions button { padding: 8px 12px; font-size: .8rem; cursor: pointer; }
+.profile-contracts .engine-edit-actions .engine-save { background: #087c82; border-color: #087c82; }
+.profile-contracts .engine-history { padding: 10px 0 0; margin-top: 10px; border-top: 1px solid #e4ebef; font-size: .8rem; }
+.profile-contracts input:focus-visible, .profile-contracts textarea:focus-visible, .profile-contracts select:focus-visible, .profile-contracts button:focus-visible, .profile-contracts summary:focus-visible { outline: 2px solid #087c82; outline-offset: 2px; }
+@media(max-width:650px) {
+  .profile-contracts { padding: 14px 12px; }
+  .profile-contract-selectors { display: block; }
+  .profile-contract-date { margin-top: 9px; padding-bottom: 0; }
+  .profile-contracts .contract-entry-table th, .profile-contracts .contract-entry-table td { padding: 6px; font-size: .76rem; }
+  .contract-field-column { width: 42%; }
+  .contract-rate-value { flex-wrap: wrap; gap: 4px; }
+  .profile-contracts .contract-rate-value input { width: 90px; flex-basis: 90px; max-width: calc(100% - 14px); }
+  .contract-rate-unit { font-size: .72rem; }
+  .profile-contracts .contract-entry-table input, .profile-contracts .contract-entry-table select, .profile-contracts .contract-entry-table textarea { padding-inline: 6px; font-size: .8rem; }
+}
