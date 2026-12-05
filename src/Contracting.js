@@ -1,5 +1,5 @@
 import { usePermissions } from './Permissions';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import ProfileContracts, { ContractBadge } from './ProfileContracts';
 import ProviderAccess from './ProviderAccess';
@@ -33,11 +33,15 @@ function TemplateLibrary({ base, onSessionExpired, onEngine }) {
   </section>;
 }
 
-export default function Contracting({ division, view, onSessionExpired, onProfile, onEngine }) {
+export default function Contracting({ division, view, onSessionExpired, onProfile, onEngine, initialOwnerKey = '' }) {
   const can = usePermissions();
   const base = `/staff/divisions/${encodeURIComponent(division.id)}/contracting`;
   const [data, setData] = useState(null), [revision, setRevision] = useState(0), [error, setError] = useState('');
   const [selected, setSelected] = useState(null), [query, setQuery] = useState(''), [all, setAll] = useState(false), [saved, setSaved] = useState(false);
+  const appliedOwner = useRef('');
+  useEffect(() => {
+    if (initialOwnerKey && data && appliedOwner.current !== initialOwnerKey) { appliedOwner.current = initialOwnerKey; setSelected(data.payees.find(row => row.key === initialOwnerKey) || null); }
+  }, [data, initialOwnerKey]);
   useEffect(() => {
     const controller = new AbortController();
     setError('');

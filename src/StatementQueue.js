@@ -18,6 +18,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const [selected, setSelected] = useState([]), [document, setDocument] = useState(null), [documentError, setDocumentError] = useState('');
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
   const [filter, setFilter] = useState('all'), [search, setSearch] = useState('');
+  const [history, setHistory] = useState([]), [historyId, setHistoryId] = useState('');
   const canGenerate = can('statements.edit') || can('statements.review');
   const { cycleId = '', year = '', payeeKey = '' } = selection;
   const requestError = useRef(onSessionExpired); requestError.current = onSessionExpired;
@@ -54,16 +55,26 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     return () => { disposed = true; clearTimeout(timer); controller.abort(); window.removeEventListener('focus', onFocus); };
   }, [base, cycleId, options, revision, canGenerate]);
   const rows = queue?.rows || [], current = rows.find(row => `${row.payee.type}:${row.payee.id}` === payeeKey);
+  useEffect(() => { setHistoryId(''); setHistory([]); }, [cycleId, payeeKey]);
+  useEffect(() => {
+    if (!current?.id) return;
+    const controller = new AbortController();
+    api(base + '/statements', { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setHistory(data.statements.filter(row => row.cycle.id === cycleId && `${row.payee?.type || 'provider'}:${row.payee?.id || row.provider.id}` === payeeKey));
+    }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [base, current?.id, cycleId, payeeKey]);
+  const showingHistory = !!historyId && historyId !== current?.id;
   useEffect(() => {
     setDocument(null); setDocumentError('');
     if (!current?.id) return;
     const controller = new AbortController();
-    api(`${base}/statements/${current.id}`, { signal: controller.signal }).then(data => { if (!controller.signal.aborted) setDocument(data); }).catch(failure => { if (!controller.signal.aborted) setDocumentError(failure.message); });
+    api(`${base}/statements/${historyId || current.id}`, { signal: controller.signal }).then(data => { if (!controller.signal.aborted) setDocument(data); }).catch(failure => { if (!controller.signal.aborted) setDocumentError(failure.message); });
     return () => controller.abort();
-  }, [base, current?.id]);
+  }, [base, current?.id, historyId]);
   const pushable = row => row.status === 'reviewed' && row.portalAvailable && !row.release?.current;
   const eligible = rows.filter(pushable), checked = eligible.filter(row => selected.includes(row.id));
-  const filtered = rows.filter(row => row.payee.name.toLowerCase().includes(search.toLowerCase().trim()) && (filter === 'all' || filter === 'questions' ? filter !== 'questions' || row.questionCount > 0 : row.status === filter));
+  const filtered = rows.filter(row => row.payee.name.toLowerCase().includes(search.toLowerCase().trim()) && (filter === 'all' || (filter === 'questions' ? row.questionCount > 0 : row.status === filter)));
   async function perform(action, success) {
     setBusy(true); setError(''); setNotice('');
     try { await action(); setNotice(success); setSelected([]); }
@@ -91,16 +102,18 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       {options && !options.cycles.length && <p>No completed cycles are available in this year.</p>}
       {!queue && cycleId && <p role="status">Loading automatic VDPs…</p>}
       {current ? <><div className="vdp-toolbar"><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: '' }))}>← All VDPs</button><strong>{current.payee.name} · v{current.version}</strong><span className={`vdp-status vdp-status-${current.status}`}>{labels[current.status]}</span>
-        {can('statements.review') && !current.review && <button className="statement-primary" disabled={busy || !current.readiness.ready || !!queue?.run?.running} onClick={() => review(current)}>Mark reviewed</button>}
-        {can('statements.release') && pushable(current) && <button className="statement-primary" disabled={busy || !!queue?.run?.running} onClick={() => push([current])}>Push to provider</button>}
+        {can('statements.review') && !current.review && !showingHistory && <button className="statement-primary" disabled={busy || !current.readiness.ready || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => review(current)}>Mark reviewed</button>}
+        {can('statements.release') && pushable(current) && !showingHistory && <button className="statement-primary" disabled={busy || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => push([current])}>Push to provider</button>}
         <button disabled={!document} onClick={() => window.print()}>Print / Save PDF</button></div>
         {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator: accounting VDP only. Portal access begins after they become a provider.</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
         {current.release && <p className="vdp-subtle">{approvalLabel(current)}{current.release.approval ? ` · ${new Date(current.release.approval.at).toLocaleString()}` : ''}. Submission deadline: {statementDate(current.cycle.submissionCloseDate)} (Eastern time).</p>}
-        {!!current.readiness.gaps.length && <section className="vdp-gaps" aria-label="Items to resolve"><h3>Items to resolve ({current.readiness.gaps.length})</h3><p>Fix the source record or contract settings, then refresh. Accounting cannot override amounts.</p><div className="vdp-table-scroll"><table><thead><tr><th>Category</th><th>Finding</th><th>Next step</th></tr></thead><tbody>{current.readiness.gaps.map(gap => <tr key={gap.code}><td>{gap.category}</td><th scope="row">{gap.message}{gap.count > 1 && <small>{gap.count} affected records / periods</small>}</th><td><p>{gap.action}</p>{onResolve && ((gap.destination === 'contracting' && can('contracts.view')) || (gap.destination === 'calculation' && can('engines.view')) || (gap.destination === 'assets' && can('assets.view'))) && <button onClick={() => routeTo(gap.destination)}>Open {gap.destination === 'assets' ? 'reporting' : gap.destination === 'contracting' ? 'profile setup' : 'engine'}</button>}</td></tr>)}</tbody></table></div></section>}
+        <details className="vdp-history"><summary>Saved versions ({history.length})</summary><div className="vdp-toolbar">{history.map(row => <button key={row.id} aria-pressed={(historyId || current.id) === row.id} onClick={() => setHistoryId(row.id)}>v{row.version} · {new Date(row.createdAt).toLocaleString()}{row.id === current.id ? ' · Current' : ''}</button>)}</div></details>
+        {showingHistory && <p className="statement-notice">Viewing saved v{document?.version}. Its figures stay unchanged. <button onClick={() => setHistoryId('')}>Back to current calculation</button></p>}
+        {!showingHistory && !!current.readiness.gaps.length && <section className="vdp-gaps" aria-label="Items to resolve"><h3>Items to resolve ({current.readiness.gaps.length})</h3><p>Fix the source record or contract settings, then refresh. Accounting cannot override amounts.</p><div className="vdp-table-scroll"><table><thead><tr><th>Category</th><th>Finding</th><th>Next step</th></tr></thead><tbody>{current.readiness.gaps.map(gap => <tr key={gap.code}><td>{gap.category}</td><th scope="row">{gap.message}{gap.count > 1 && <small>{gap.count} affected records / periods</small>}</th><td><p>{gap.action}</p>{onResolve && ((gap.destination === 'contracting' && can('contracts.view')) || (gap.destination === 'calculation' && can('engines.view')) || (gap.destination === 'assets' && can('assets.view'))) && <button onClick={() => routeTo(gap.destination)}>Open {gap.destination === 'assets' ? 'reporting' : gap.destination === 'contracting' ? 'profile setup' : 'engine'}</button>}</td></tr>)}</tbody></table></div></section>}
         {documentError && <p className="form-error" role="alert">{documentError}</p>}
-        {document && <StatementDocument statement={document} showGapList={false} />}
-        {!!current.questionCount && <StatementQuestions base={base} stream={document?.stream} canReply={can('statements.respond')} onRefreshCycle={canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} />}
+        {document && <StatementDocument statement={document} showGapList={showingHistory} />}
+        {!!current.questionCount && document?.stream && <StatementQuestions base={base} stream={document.stream} canReply={can('statements.respond')} onRefreshCycle={canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} />}
       </> : queue && <><div className="vdp-toolbar"><label>Search providers<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label><label>Status<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All VDPs</option>{Object.entries(labels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}<option value="questions">Open questions</option></select></label>
         {can('statements.release') && <><button disabled={busy || !eligible.length} onClick={() => setSelected(eligible.map(row => row.id))}>Select all reviewed providers ({eligible.length})</button><button className="statement-primary" disabled={busy || !checked.length || !!queue.run?.running} onClick={() => push(checked)}>Push selected ({checked.length})</button></>}
       </div><div className="vdp-table-scroll"><table className="vdp-queue" aria-label="VDP review queue"><thead><tr>{can('statements.release') && <th>Select</th>}<th>Recipient</th><th>Calculated amount</th><th>Accounting</th><th>Provider approval</th><th>Questions</th><th>Action</th></tr></thead><tbody>{filtered.map(row => <tr key={row.id}>

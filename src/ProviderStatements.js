@@ -7,7 +7,8 @@ import './StatementWorkflow.css';
 
 const aspects = ['Service', 'TUI / incentives', 'Fuel', 'Leases', 'Adjustments / tolls', 'Other'];
 export default function ProviderStatements({ onSessionExpired }) {
-  const [statements, setStatements] = useState(null), [selectedId, setSelectedId] = useState(''), [statement, setStatement] = useState(null);
+  const [statements, setStatements] = useState(null), [selectedId, setSelectedId] = useState(''), [loaded, setLoaded] = useState(null);
+  const statement = loaded?.releaseId === selectedId ? loaded.document : null;
   const [tab, setTab] = useState('vdps'), [revision, setRevision] = useState(0), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false), [question, setQuestion] = useState({ aspect: 'Service', subject: '', message: '' }), [history, setHistory] = useState(false);
   useEffect(() => {
@@ -17,10 +18,10 @@ export default function ProviderStatements({ onSessionExpired }) {
     return () => { controller.abort(); clearInterval(timer); };
   }, [revision, onSessionExpired]);
   useEffect(() => {
-    setStatement(null); setError(''); setAsking(false);
+    setLoaded(null); setError(''); setAsking(false);
     if (!selectedId) return;
     const controller = new AbortController();
-    api(`/provider/statements/${selectedId}`, { signal: controller.signal }).then(data => { if (!controller.signal.aborted) setStatement(data); }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    api(`/provider/statements/${selectedId}`, { signal: controller.signal }).then(data => { if (!controller.signal.aborted) setLoaded({ releaseId: selectedId, document: data }); }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
   }, [selectedId, revision]);
   // Polling approval status must not replace a released document with live data.
