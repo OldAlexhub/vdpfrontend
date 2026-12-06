@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Settings from './Settings';
 import AccountMenu from './AccountMenu';
 import ProviderAccess from './ProviderAccess';
@@ -62,6 +62,40 @@ test('Contracting profile setup creates provider access with the server-resolved
   expect(screen.getByText('1032')).toBeInTheDocument();
   expect(screen.queryByText('internal-record-uuid')).not.toBeInTheDocument();
   expect(global.fetch.mock.calls.find(([, options]) => options.method === 'POST')[1].body).toBe('{}');
+});
+
+test('editing an existing staff account saves division access and updates the table without another user-list request', async () => {
+  const account = { id: 'staff', username: 'reviewer', displayName: 'Reviewer', role: 'staff', active: true, version: 2, permissions: ['assets.view'], divisionIds: ['one'] };
+  global.fetch = jest.fn(async (url, options) => response(options.method === 'PATCH'
+    ? { ...account, ...JSON.parse(options.body), version: 3 }
+    : { users: [account], divisions: [{ id: 'one', name: 'Division 1' }, { id: 'two', name: 'Division 2' }] }));
+  render(<Settings user={admin} onBack={jest.fn()} onUserUpdated={jest.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit account' }));
+  fireEvent.click(screen.getByLabelText('Division 2'));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Updated reviewer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save account' }));
+  expect(screen.getByRole('button', { name: /Saving account/ })).toBeDisabled();
+  const row = await screen.findByRole('row', { name: /Updated reviewer/ });
+  expect(within(row).getByText('2 division(s)')).toBeInTheDocument();
+  expect(global.fetch.mock.calls.filter(([url, options]) => url === '/api/staff/users' && (!options.method || options.method === 'GET'))).toHaveLength(1);
+  const save = global.fetch.mock.calls.find(([, options]) => options.method === 'PATCH');
+  expect(JSON.parse(save[1].body)).toMatchObject({ divisionIds: ['one', 'two'], expectedVersion: 2 });
+});
+
+test('data sync shows hourly status and starts a manual refresh without blocking settings', async () => {
+  let running = false;
+  global.fetch = jest.fn(async (url, options) => {
+    if (url === '/api/staff/source-sync' && options.method === 'POST') { running = true; return response({ accepted: true }); }
+    if (url === '/api/staff/source-sync') return response({ available: true, running, intervalMinutes: 60, lastSuccessAt: '2026-12-06T17:00:00Z', changed: 2, newVersions: 3 });
+    return response({ users: [], divisions: [] });
+  });
+  render(<Settings user={admin} onBack={jest.fn()} onUserUpdated={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Data sync' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+  await waitFor(() => expect(global.fetch.mock.calls.some(([url, options]) => url === '/api/staff/source-sync' && options.method === 'POST')).toBe(true));
+  expect(await screen.findByRole('button', { name: /Syncing/ })).toBeDisabled();
+  expect(screen.getByText('Last successful sync')).toBeInTheDocument();
+  expect(screen.getByText('Every hour')).toBeInTheDocument();
 });
 
 test('switching divisions clears the previous Orion username while the selected division loads', async () => {

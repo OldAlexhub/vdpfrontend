@@ -55,7 +55,6 @@ function Login({ onLogin, initialError }) {
     </section>
 
     <section className="signin-panel" aria-labelledby="signin-title">
-      <div className="signin-top"><span className="environment-badge">Local demo</span></div>
       <div className="signin-content">
         <div className="section-kicker">WELCOME TO COMPASS FINANCE</div>
         <h2 id="signin-title">Your workspace awaits.</h2>
@@ -72,14 +71,14 @@ function Login({ onLogin, initialError }) {
         </fieldset>
 
         <form onSubmit={signIn} aria-label={(isStaff ? 'Staff' : 'Provider') + ' sign in'} aria-busy={submitting}>
-          <div className="form-heading"><h3>{isStaff ? 'Staff' : 'Provider'} sign in</h3><span>Demo access</span></div>
+          <div className="form-heading"><h3>{isStaff ? 'Staff' : 'Provider'} sign in</h3></div>
           {!isStaff && <p className="provider-notice">Use your Orion provider ID as your username. Your first sign-in will ask you to choose a new password.</p>}
           <div className="form-field"><label htmlFor="username">Username</label><input id="username" name="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Enter your username" autoComplete="username" autoCapitalize="none" spellCheck="false" maxLength={100} required disabled={submitting} /></div>
           <div className="form-field"><label htmlFor="password">Password</label><div className="password-field"><input id="password" name="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" maxLength={256} required disabled={submitting} /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} disabled={submitting}><Icon name="eye" width="20" height="20" /></button></div></div>
           {(error || initialError) && <div className="form-error" role="alert">{error || initialError}</div>}
           <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in to ' + (isStaff ? 'staff' : 'provider') + ' portal'}</button>
         </form>
-        <div className="signin-note"><Icon name="lock" width="17" height="17" /><p>This is a demo workspace. Payment processing is not enabled.</p></div>
+        <div className="signin-note"><Icon name="lock" width="17" height="17" /><p>VDP statements, reporting and provider collaboration.</p></div>
       </div>
       <footer className="signin-footer"><span>Compass Finance</span><span>Thoughtfully connected.</span></footer>
     </section>

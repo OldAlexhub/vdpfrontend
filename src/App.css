@@ -25,8 +25,6 @@
 .compass-needle { position: absolute; inset: 97px; transform: rotate(42deg); background: linear-gradient(90deg, #8ad3c1 50%, #427c79 50%); clip-path: polygon(50% 0, 65% 50%, 50% 100%, 35% 50%); }
 .compass-center { position: absolute; top: calc(50% - 4px); left: calc(50% - 4px); width: 8px; height: 8px; background: #16464c; border: 1px solid #a9dbcf; border-radius: 50%; }
 .signin-panel { background: #fff; padding: 37px clamp(36px, 5vw, 84px) 26px; display: flex; flex-direction: column; }
-.signin-top { display: flex; justify-content: flex-end; }
-.environment-badge { display: inline-flex; align-items: center; padding: 6px 11px; border: 1px solid #dce6e9; border-radius: 5px; background: #f7f9fa; color: #546a75; font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .signin-content { width: 100%; max-width: 436px; margin: auto; padding: 42px 0 45px; }
 .section-kicker { font-size: .75rem; letter-spacing: .13em; font-weight: 650; color: #627c83; margin-bottom: 14px; }
 .signin-content h2 { font-size: clamp(1.75rem, 2.5vw, 2.2rem); font-weight: 600; letter-spacing: -.045em; margin-bottom: 10px; }
@@ -108,7 +106,7 @@
 @media (min-width: 1600px) { .welcome-panel { padding-left: 14%; }.welcome-copy { margin-top: 13vh; }.compass-art { right: 30px; bottom: 90px; width: 440px; height: 440px; }.compass-needle { inset: 120px; } }
 @media (max-width: 1100px) { .workspace-sidebar { flex-basis: 228px; padding-inline: 16px; }.overview { padding: 38px 28px; }.foundation-card { flex-wrap: wrap; }.foundation-tag { margin-left: 78px; }.foundation-card > div:nth-child(2) { flex: 1; }.feature-grid { gap: 12px; }.feature-card { padding: 20px; }.workspace-header { padding-inline: 28px; } }
 @media (max-width: 900px) {
-  .login-page { grid-template-columns: 1fr; }.welcome-panel { padding: 22px 28px; }.welcome-copy, .welcome-footer, .compass-art { display: none; }.signin-panel { padding: 22px 28px; min-height: calc(100vh - 86px); }.signin-content { padding-top: 25px; }.signin-top { max-width: 436px; width: 100%; margin: 0 auto; }
+  .login-page { grid-template-columns: 1fr; }.welcome-panel { padding: 22px 28px; }.welcome-copy, .welcome-footer, .compass-art { display: none; }.signin-panel { padding: 22px 28px; min-height: calc(100vh - 86px); }.signin-content { padding-top: 25px; }
   .workspace-sidebar { flex-basis: 205px; }.workspace-sidebar .brand { font-size: 1rem; gap: 2px; }.workspace-sidebar .brand-symbol { width: 30px; height: 30px; }.feature-grid { grid-template-columns: 1fr; }.feature-card { display: grid; grid-template-columns: 42px 1fr; column-gap: 16px; }.feature-icon { grid-row: 1 / 4; margin: 0; }.feature-card p { margin-bottom: 12px; }.coming-later { justify-self: start; }.up-next-heading { align-items: flex-start; }.up-next-heading span { text-align: right; }.workspace-header > span { display: none; }.header-actions { width: 100%; justify-content: space-between; }.foundation-card { padding: 24px; }.foundation-card > div:nth-child(2) { flex-basis: 100%; }.foundation-tag { margin-left: 0; }.workspace-footer { margin-inline: 28px; }
 }
 @media (max-width: 620px) {
