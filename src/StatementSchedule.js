@@ -1,17 +1,21 @@
 import React from 'react';
 
-export default function StatementSchedule({ weekly, date }) {
-  const rows = weekly.flatMap(week => (week.operationsSchedule || week.commitment)?.source === 'operations' ? (week.operationsSchedule || week.commitment).rows || [] : [])
-    .sort((a, b) => a.date.localeCompare(b.date) || a.route.localeCompare(b.route));
+export default function StatementSchedule({ weekly }) {
+  const groups = new Map();
+  for (const week of weekly) for (const row of (week.operationsSchedule || week.commitment)?.rows || []) {
+    const key = JSON.stringify([row.operatorId, row.operatorName, row.route, row.startTime, row.endTime]);
+    if (!groups.has(key)) groups.set(key, { ...row, key, dates: new Set() });
+    groups.get(key).dates.add(row.date);
+  }
+  const rows = [...groups.values()].sort((a, b) => (a.operatorName || '').localeCompare(b.operatorName || '') || (a.route || '').localeCompare(b.route || ''));
   if (!rows.length) return null;
-  return <details className="statement-attendance"><summary>Review scheduled hours</summary>
-    <p className="statement-caption">Dated warehouse schedules, including assigned duties without a trip report. Each duty counts once. Extra and off-duty assignments are excluded.</p>
+  return <section className="statement-section statement-schedule"><h4>Scheduled hours</h4>
     <div className="statement-table-scroll"><table className="statement-table"><thead><tr>
-      {['Date / operator', 'Route', 'Scheduled window', 'Scheduled revenue hours', 'Source / review'].map(label => <th key={label}>{label}</th>)}
+      {['Operator', 'Route', 'Scheduled days', 'Start', 'End'].map(label => <th key={label}>{label}</th>)}
     </tr></thead><tbody>{rows.map(row => <tr key={row.key}>
-      <th>{date(row.date)}<br />{row.operatorName}</th><td>{row.route}</td><td>{row.startTime || '—'} to {row.endTime || '—'}</td>
-      <td>{Number.isFinite(row.hours) && !row.reason ? row.hours.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'}</td>
-      <td>{row.reason || row.source}{row.ownershipEvidence && <small className="statement-commitment">{row.ownershipEvidence.source}</small>}</td>
+      <th>{row.operatorName || 'Unassigned operator'}</th><td>{row.route}</td>
+      <td>{[...row.dates].sort().map(value => <span className="schedule-date" key={value}>{new Date(value + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>)}</td>
+      <td>{row.startTime || 'Unavailable'}</td><td>{row.endTime || 'Unavailable'}</td>
     </tr>)}</tbody></table></div>
-  </details>;
+  </section>;
 }

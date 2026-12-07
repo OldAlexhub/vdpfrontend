@@ -1,6 +1,6 @@
 .tui-settings { margin: 12px 0; min-width: 0; }
-.engine-editor .tui-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; width: fit-content; margin: 0 0 8px; font-size: .86rem; color: #244b5f; cursor: pointer; }
-.engine-editor .tui-toggle input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: #17627d; }
+.engine-editor .tui-toggle, .profile-contracts .tui-settings .tui-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; width: fit-content; margin: 0 0 8px; font-size: .86rem; color: #244b5f; cursor: pointer; }
+.engine-editor .tui-toggle input, .profile-contracts .tui-settings .tui-toggle input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: #17627d; }
 .tui-toggle span { color: #647b89; font-size: .75rem; font-weight: normal; }
 .tui-method { max-width: 320px; margin-bottom: 10px; }
 .tui-table-scroll { width: 100%; max-width: 700px; overflow-x: auto; }

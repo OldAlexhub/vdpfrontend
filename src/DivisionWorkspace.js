@@ -1,3 +1,4 @@
+import StatementGaps from './StatementGaps';
 import { usePermissions } from './Permissions';
 import { ContractBadge } from './ProfileContracts';
 import { useEffect, useRef, useState } from 'react';
@@ -48,16 +49,10 @@ function Info({ items }) { return <dl className="profile-info">{items.map(([labe
 const hours = (value) => value == null ? '—' : value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uberValue = (summary, field, format) => <>{format(summary.uber?.[field])}{summary.uber?.missingInputs?.[field] > 0 && <span title={`${summary.uber.missingInputs[field]} of ${summary.uber.records} driver-days lack valid inputs. Available records only.`} aria-label="Incomplete Uber metric coverage"> *</span>}</>;
 function Metrics({ summary, uber = false }) {
-  if (uber) return <><div className="performance-metrics uber-performance-metrics">{[['Completed trips', count(summary.completedTrips)], ['Online hours', uberValue(summary, 'totalSupplyHours', hours)], ['On-trip hours', uberValue(summary, 'onTripHours', hours)], ['Acceptance rate', uberValue(summary, 'acceptanceRate', percent)], ['Driver cancellation', uberValue(summary, 'cancellationRate', percent)], ['Vehicle utilization', uberValue(summary, 'vehicleUtilization', percent)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><p className="performance-note">{summary.daysReported} reported days. Rates use combined counts, not averages of percentages. Utilization = (en-route + on-trip hours) ÷ online hours. Online hours still require the contract’s time-window, availability and service-area checks.{Object.values(summary.uber?.missingInputs || {}).some((value) => value > 0) && ' * Incomplete coverage; displayed values use available driver-days.'}{summary.provisionalRecords > 0 && ' Includes incomplete source records.'}</p></>;
+  if (uber) return <><div className="performance-metrics uber-performance-metrics">{[['Completed trips', count(summary.completedTrips)], ['Online hours', uberValue(summary, 'totalSupplyHours', hours)], ['On-trip hours', uberValue(summary, 'onTripHours', hours)], ['Acceptance rate', uberValue(summary, 'acceptanceRate', percent)], ['Driver cancellation', uberValue(summary, 'cancellationRate', percent)], ['Vehicle utilization', uberValue(summary, 'vehicleUtilization', percent)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong>{label === 'On-time performance' && summary.otpMissingRecords > 0 && <small>Partial - {count(summary.otpEligible)} eligible trips</small>}</div>)}</div></>;
   return <><div className="performance-metrics">
-    {[['Completed trips', count(summary.completedTrips)], ['On-time performance', percent(summary.otpPct)], ['Late to first', count(summary.lateToFirst)], ['Late deploy', count(summary.lateDeploy)], ['Route closures', count(summary.closures)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}
-  </div><p className="performance-note">Selected period · {summary.daysReported} reported days. Events are recorded occurrences; — means unavailable.
-    {summary.otpEstimated && ' OTP includes trip-weighted source percentages.'}
-    {summary.otpMissingRecords > 0 && ` OTP is missing for ${summary.otpMissingRecords} performance records.`}
-    {summary.otpRepairPendingTrips > 0 && ` Source OTP repair is pending for ${summary.otpRepairPendingTrips} trips.`}
-    {summary.missingTripRecords > 0 && ` Trip totals are missing for ${summary.missingTripRecords} records.`}
-    {summary.provisionalRecords > 0 && ' Includes provisional source activity.'}
-  </p></>;
+    {[['Completed trips', count(summary.completedTrips)], ['On-time performance', percent(summary.otpPct)], ['Late to first', count(summary.lateToFirst)], ['Late deploy', count(summary.lateDeploy)], ['Route closures', count(summary.closures)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong>{label === 'On-time performance' && summary.otpMissingRecords > 0 && <small>Partial - {count(summary.otpEligible)} eligible trips</small>}</div>)}
+  </div></>;
 }
 
 function SummaryCells({ summary, uber = false }) { return uber ? <><td>{count(summary.completedTrips)}</td><td>{uberValue(summary, 'totalSupplyHours', hours)}</td><td>{uberValue(summary, 'acceptanceRate', percent)}</td><td>{uberValue(summary, 'cancellationRate', percent)}</td><td>{uberValue(summary, 'vehicleUtilization', percent)}</td></> : <><td>{count(summary.completedTrips)}</td><td>{percent(summary.otpPct)}{(summary.otpEstimated || summary.otpMissingRecords > 0 || summary.otpRepairPendingTrips > 0) && <span title="Includes weighted percentages or incomplete OTP coverage; open the profile for details." aria-label="OTP coverage note"> *</span>}</td><td>{count(summary.lateToFirst)}</td><td>{count(summary.lateDeploy)}</td><td>{count(summary.closures)}</td></>; }
@@ -75,8 +70,8 @@ function DirectoryTable({ kind, records, onOpen, title, description, showProvide
   return <section className="warehouse-panel">
     <div className="roster-toolbar"><div><h2>{title || kind[0].toUpperCase() + kind.slice(1)}</h2><p>{description || `${records.length} in this division`}</p></div><label className="roster-search"><Icon name="search" width="17" height="17" /><span className="sr-only">Search {kind}</span><input type="search" placeholder={`Search ${kind}`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /></label></div>
     <div className="asset-activity-tabs" role="group" aria-label={`${kind} activity`}>{[['active', 'Active', activeCount], ['inactive', 'Inactive', records.length - activeCount]].map(([key, label, total]) => <button key={key} aria-pressed={activity === key} onClick={() => { (onActivityChange || setLocalActivity)(key); setPage(1); }}>{label}<span>{total}</span></button>)}</div>
-    <p className="asset-history-note">{activity === 'active' ? 'Assets with recorded trips in this division’s full history.' : 'Assets with no recorded trips in this division’s full history.'} Date filters only change performance totals.</p>
-    {uber && kind !== 'vehicles' && <p className="asset-history-note">Reported Uber activity. * means incomplete metric coverage. Acceptance uses accepts ÷ (accepts + rejected offers); driver cancellation uses cancels ÷ accepts. Contract requirements are available in Contracting.</p>}
+    
+    
     {filtered.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label={`${kind} table`}><table className="warehouse-table"><thead><tr><th scope="col">{kind === 'providers' ? 'Provider' : kind === 'operators' ? 'Operator' : 'Vehicle'}</th>
       {kind === 'providers' ? <><th scope="col">Operators</th><th scope="col">Vehicles</th></> : showProvider && <th scope="col">Provider</th>}{kind === 'vehicles' && uber && <th scope="col">Reported operators</th>}
       {kind === 'vehicles' ? <><th scope="col">Make / model</th><th scope="col">Plate</th></> : <SummaryHeaders uber={uber} />}<th scope="col">Status</th>
@@ -98,7 +93,7 @@ function ProviderProfile({ state, retry, onOpenOperator, onOpenVehicle, vehicles
   return <LoadState state={state} retry={retry}>{(data) => <>
     <section className="warehouse-panel profile-overview"><ProfileHeading kind="PROVIDER" record={data.provider}><p>{data.provider.operatorCount} operators · {data.provider.vehicleCount} vehicles in this division</p></ProfileHeading><Info items={[["Manager", data.provider.manager]]} /><Metrics summary={data.provider.summary} uber={uber} /></section>
     {data.unassignedRecords > 0 && <p className="directory-notice">{data.unassignedRecords} performance records have no assigned operator. They remain in the provider total.</p>}
-    <DirectoryTable kind="operators" title="Operator performance" description="Open an operator for daily activity, trips and adjustments." records={data.operators} onOpen={onOpenOperator} showProvider={false} uber={uber} />
+    <DirectoryTable kind="operators" title="Operator performance"  records={data.operators} onOpen={onOpenOperator} showProvider={false} uber={uber} />
     <section className="provider-fleet"><button className="provider-fleet-toggle" type="button" aria-expanded={showVehicles} onClick={() => setShowVehicles(value => !value)}>Provider vehicles ({vehicles.length})<Icon name="chevron" width="15" height="15" /></button>
       {showVehicles && <DirectoryTable kind="vehicles" records={vehicles} onOpen={onOpenVehicle} uber={uber} />}
     </section>
@@ -107,19 +102,20 @@ function ProviderProfile({ state, retry, onOpenOperator, onOpenVehicle, vehicles
 
 const money = (cents) => cents == null ? 'Not reported' : (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 
-function OperatorAdjustments({ path, revision, onSessionExpired, uber = false }) {
+function OperatorAdjustments({ path, revision, onSessionExpired, uber = false, focusReference = null }) {
   const [retry, setRetry] = useState(0);
   const [category, setCategory] = useState('all');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(null);
   const state = useWarehouse(path, `${revision}:${retry}`, onSessionExpired);
   return <LoadState state={state} retry={() => setRetry((value) => value + 1)}>{(data) => {
     const filtered = data.rows.filter((row) => category === 'all' || row.category === category);
-    const pages = Math.max(1, Math.ceil(filtered.length / 25)), currentPage = Math.min(page, pages);
+    const focusIndex = filtered.findIndex(row => row.reference === focusReference);
+    const pages = Math.max(1, Math.ceil(filtered.length / 25)), currentPage = Math.min(page || (focusIndex >= 0 ? Math.floor(focusIndex / 25) + 1 : 1), pages);
     const reviewCount = data.review.identity + data.review.conflicts + data.review.tolls;
     return <div className="operator-adjustments">
-      <div className="adjustment-intro"><div><h3>Credits, deductions & tolls</h3><p>Recorded amounts for the selected dates. Credits, deductions and expenses are shown separately; these are not payment totals.</p></div><span className="adjustment-source-label">WAREHOUSE RECORDS · USD</span></div>
+      <div className="adjustment-intro"><div><h3>Credits, deductions & tolls</h3></div></div>
       {!data.identityLinked && <p className="directory-notice">No unambiguous Orion operator link was found for this division.{uber && ' Uber refunds are matched separately by driver UUID.'}</p>}
-      {reviewCount > 0 && <p className="directory-notice">{reviewCount} related source records need an operator, division or duplicate-record review and are excluded from these totals.</p>}
+      {reviewCount > (data.reviewRecords?.length || 0) && <p className="directory-notice">{reviewCount - (data.reviewRecords?.length || 0)} related source records need an operator, division or duplicate-record review and are excluded from these totals.</p>}
       {data.review.amounts > 0 && <p className="directory-notice">{data.review.amounts} amounts could not be read. They remain in the ledger as “Not reported” and are excluded from totals.</p>}
       {data.review.periods > 0 && <p className="directory-notice">{data.review.periods} Uber refund totals span dates outside this selection. Include their full report period to see those amounts; totals are never split or prorated.</p>}
       {data.review.uberMissingAmounts > 0 && <p className="directory-notice">{data.review.uberMissingAmounts} Uber driver reports do not supply a readable toll-refund amount. No refund or zero amount is assumed for those reports.</p>}
@@ -129,24 +125,24 @@ function OperatorAdjustments({ path, revision, onSessionExpired, uber = false })
         {total.deductionCount > 0 && <p className="adjustment-deduction">{money(total.deductionCents)} <small>deduction</small></p>}
         {total.expenseCount > 0 && <p>{money(total.expenseCents)} <small>expense</small></p>}
         {total.creditCount + total.deductionCount + total.expenseCount === 0 && <p>No readable total</p>}
-      </> : <p>None reported</p>}</div></div>)}</div>
+      </> : !total.reviewCount && <p>None reported</p>}{total.reviewCount > 0 && <p>{total.reviewAmountCount > 0 && <>{money(total.reviewAmountCents)} <small>reported · </small></>}<small>{total.reviewCount} awaiting matching</small></p>}</div></div>)}</div>
       <div className="adjustment-ledger-toolbar"><h4>Adjustment ledger <span>{filtered.length}</span></h4><label>Category<select aria-label="Category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}><option value="all">All categories</option>{data.totals.map((total) => <option key={total.category} value={total.category}>{total.label}</option>)}</select></label></div>
-      {filtered.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label="Adjustment ledger table"><table className="warehouse-table adjustment-ledger"><thead><tr><th scope="col">Date / source</th><th scope="col">Category / detail</th><th scope="col">Amount</th><th scope="col">Recorded as</th><th scope="col">Processing status</th></tr></thead><tbody>{filtered.slice((currentPage - 1) * 25, currentPage * 25).map((row) => <tr key={row.id}>
-        <th scope="row">{row.periodStart ? `${dateLabel(row.periodStart)} – ${dateLabel(row.periodEnd)}` : dateLabel(row.date)}<small>{row.source}</small><small className="adjustment-reference" title={row.reference}>{row.reference}</small></th>
-        <td className="adjustment-description">{data.totals.find((total) => total.category === row.category)?.label}<small>{row.type}</small>{row.description && <details><summary>Source note</summary><p>{row.description}</p></details>}</td>
+      {filtered.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label="Adjustment ledger table"><table className="warehouse-table adjustment-ledger"><thead><tr><th scope="col">Date</th><th scope="col">Category / detail</th><th scope="col">Amount</th><th scope="col">Recorded as</th><th scope="col">Processing status</th></tr></thead><tbody>{filtered.slice((currentPage - 1) * 25, currentPage * 25).map((row) => <tr key={row.id}>
+        <th scope="row">{row.periodStart ? `${dateLabel(row.periodStart)} – ${dateLabel(row.periodEnd)}` : dateLabel(row.date)}<small className="adjustment-reference" title={row.reference}>{row.reference}</small></th>
+        <td className="adjustment-description">{data.totals.find((total) => total.category === row.category)?.label}<small>{row.type}</small>{row.description && <details><summary>Details</summary><p>{row.description}</p></details>}</td>
         <td className="adjustment-money">{money(row.amountCents)}</td><td><span className={`adjustment-treatment adjustment-${row.treatment}`}>{human(row.treatment)}</span></td><td>{row.processed == null ? 'Not reported' : row.processed}</td>
       </tr>)}</tbody></table></div> : <Empty>No matched adjustments reported for this operator and period.</Empty>}
       <div className="warehouse-pagination"><span>{filtered.length} entries</span><div><button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button><span>{currentPage} / {pages}</span><button disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Next</button></div></div>
+      {data.reviewRecords?.length > 0 && <section className="statement-section"><h4>Items to resolve</h4><StatementGaps initialQuery={data.reviewRecords.some(row => row.reference === focusReference) ? focusReference : ''} gaps={[{ code: 'financial_review', action: 'Check the transaction matching evidence.', records: data.reviewRecords.map(row => ({ ...row, field: row.type })) }]} /></section>}
       {data.orionRecords?.some((row) => !row.hasAmounts) && <details className="orion-performance-notes"><summary>Orion performance records without amounts ({data.orionRecords.filter((row) => !row.hasAmounts).length})</summary><p>Source records with no financial amount. They do not create a bonus or deduction.</p>{data.orionRecords.filter((row) => !row.hasAmounts).map((row) => <article key={row.id}><strong>{dateLabel(row.date)} · {row.type}</strong><p>{row.description || 'No source note supplied.'}</p><small>Processing: {row.processed || 'Not reported'}</small></article>)}</details>}
-      <p className="table-context">Vehicle toll expenses require a verified vehicle, driver and service-day match. Uber refunds use exact driver UUIDs and their complete source reporting period. Vehicle-only tolls and provider-only entries are not assigned to an operator. Source coverage may be incomplete.
-        {data.sourceLatestAt && ` Latest included source update: ${new Date(data.sourceLatestAt).toLocaleDateString('en-US')}.`}</p>
+      
     </div>;
   }}</LoadState>;
 }
 
-function OperatorProfile({ state, retry, timezone, onPage, onProvider, adjustmentPath, revision, onSessionExpired, division }) {
+function OperatorProfile({ state, retry, timezone, onPage, onProvider, adjustmentPath, revision, onSessionExpired, division, adjustmentReference = null }) {
   const uber = division.serviceType === 'uber';
-  const [view, setView] = useState(uber ? 'daily' : 'trips');
+  const [view, setView] = useState(adjustmentReference ? 'adjustments' : uber ? 'daily' : 'trips');
   const clock = (instant, fallback) => {
     if (!instant) return fallback || '—';
     try { return new Date(instant).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: timezone || 'America/New_York' }); } catch { return '—'; }
@@ -158,16 +154,13 @@ function OperatorProfile({ state, retry, timezone, onPage, onProvider, adjustmen
     </section>
     <section className="warehouse-panel">
       <div className="profile-view-tabs" aria-label="Operator detail views">{(uber ? [['daily', `Uber daily activity (${data.daily.length})`], ['adjustments', 'Adjustments']] : [['trips', `Trip ledger (${data.trips.total})`], ['daily', `Daily activity (${data.daily.length})`], ['events', `Operational events (${data.events.length})`], ['adjustments', 'Adjustments']]).map(([key, label]) => <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
-      {view === 'adjustments' && <OperatorAdjustments key={adjustmentPath} path={adjustmentPath} revision={revision} onSessionExpired={onSessionExpired} uber={uber} />}
+      {view === 'adjustments' && <OperatorAdjustments key={adjustmentPath} path={adjustmentPath} revision={revision} onSessionExpired={onSessionExpired} uber={uber} focusReference={adjustmentReference} />}
       {view === 'trips' && <>
-        <p className="table-context">Times in {timezone || 'America/New_York'}. OTP follows the warehouse’s source rules. {data.trips.completed} completed trips have detail records.
-          {data.sources.includes('uber') && ' Uber supplies daily totals here; trip-level and OTP records are not supplied.'}
-          {data.operator.summary.completedTrips > data.trips.completed && ' Trip detail coverage is incomplete; the summary retains the published total.'}
-        </p>
-        {data.trips.rows.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label="Trip ledger table"><table className="warehouse-table trip-ledger"><thead><tr><th scope="col">Date / trip</th><th scope="col">Route / source</th><th scope="col">Scheduled pickup</th><th scope="col">Actual pickup</th><th scope="col">Actual drop-off</th><th scope="col">Pickup OTP</th><th scope="col">Trip status</th></tr></thead><tbody>{data.trips.rows.map((trip) => <tr key={trip.id}><th scope="row">{dateLabel(trip.date)}<small className="trip-reference">{trip.reference}</small></th><td>{trip.route}<small>{human(trip.source)}</small></td><td>{clock(trip.scheduledPickupAt, trip.scheduledPickupTime)}</td><td>{clock(trip.actualPickupAt, trip.actualPickupTime)}</td><td>{clock(trip.actualDropoffAt, trip.actualDropoffTime)}</td><td><span className={`timing-badge timing-${trip.timing}`}>{trip.timing === 'unavailable' ? 'Unavailable' : trip.timing === 'late' ? 'Late' : 'On time'}</span></td><td>{human(trip.status)}</td></tr>)}</tbody></table></div> : <Empty>No trip-level records supplied for this operator and period. Check daily activity for reported totals.</Empty>}
+        
+        {data.trips.rows.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label="Trip ledger table"><table className="warehouse-table trip-ledger"><thead><tr><th scope="col">Date / trip</th><th scope="col">Route</th><th scope="col">Scheduled pickup</th><th scope="col">Actual pickup</th><th scope="col">Actual drop-off</th><th scope="col">Pickup OTP</th><th scope="col">Trip status</th><th scope="col">Miles</th></tr></thead><tbody>{data.trips.rows.map((trip) => <tr key={trip.id} className={data.trips.focusedReference === trip.reference ? 'trip-focused' : undefined}><th scope="row">{dateLabel(trip.date)}<small className="trip-reference">{trip.reference}</small></th><td>{trip.route}</td><td>{clock(trip.scheduledPickupAt, trip.scheduledPickupTime)}</td><td>{clock(trip.actualPickupAt, trip.actualPickupTime)}</td><td>{clock(trip.actualDropoffAt, trip.actualDropoffTime)}</td><td><span className={`timing-badge timing-${trip.timing}`}>{trip.timing === 'unavailable' ? 'Unavailable' : trip.timing === 'late' ? 'Late' : 'On time'}</span></td><td>{human(trip.status)}</td><td>{Number.isFinite(trip.miles) ? trip.miles.toLocaleString() : 'Unavailable'}</td></tr>)}</tbody></table></div> : <Empty>No trip-level records supplied for this operator and period. Check daily activity for reported totals.</Empty>}
         <div className="warehouse-pagination"><span>{data.trips.total} trip records</span><div><button disabled={data.trips.page <= 1 || state.loading} onClick={() => onPage(data.trips.page - 1)}>Previous</button><span>{data.trips.page} / {data.trips.pages}</span><button disabled={data.trips.page >= data.trips.pages || state.loading} onClick={() => onPage(data.trips.page + 1)}>Next</button></div></div>
       </>}
-      {view === 'daily' && uber && <p className="table-context">Uber source days run from 04:00 to 04:00 in {timezone}. These are reported activity totals; the contract’s operating window and weekly eligibility must be checked separately. Trip-level pickup timing is not supplied in this feed.</p>}
+      
       {view === 'daily' && (data.daily.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label="Daily activity table"><table className="warehouse-table"><thead><tr><th scope="col">Service date</th>{!uber && <th scope="col">Routes / outcome</th>}<SummaryHeaders uber={uber} />{uber && <><th scope="col">On-trip hours</th><th scope="col">En-route hours</th></>}</tr></thead><tbody>{data.daily.map((row) => <tr key={row.date}><th scope="row">{dateLabel(row.date)}</th>{!uber && <td className="outcome-cell">{row.routes.join(', ') || '—'}<small>{row.outcomes.map(human).join(' · ')}</small></td>}<SummaryCells summary={row.summary} uber={uber} />{uber && <><td>{hours(row.summary.uber?.onTripHours)}</td><td>{hours(row.summary.uber?.enrouteHours)}</td></>}</tr>)}</tbody></table></div> : <Empty>No daily activity reported in this period.</Empty>)}
       {view === 'events' && (data.events.length ? <div className="warehouse-table-scroll" tabIndex="0" aria-label="Operational events table"><table className="warehouse-table"><thead><tr><th scope="col">Service date</th><th scope="col">Route</th><th scope="col">Reported event</th></tr></thead><tbody>{data.events.map((event) => <tr key={event.id}><th scope="row">{dateLabel(event.date)}</th><td>{event.route}</td><td>{event.label}</td></tr>)}</tbody></table></div> : <Empty>No operational events reported in this period.</Empty>)}
     </section>
@@ -185,7 +178,7 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
   const can = usePermissions();
   const [section, setSection] = useState(() => can('assets.view') ? 'assets' : can('contracts.view') ? 'contracting' : can('engines.view') ? 'calculation' : can('statements.view') ? 'statements' : 'none');
   const [expandedSections, setExpandedSections] = useState({ contracting: false, assets: true, calculation: false });
-  const [contractingView, setContractingView] = useState('contracts');
+  const [contractingView, setContractingView] = useState('onboarding');
   const [contractingOwnerKey, setContractingOwnerKey] = useState('');
   const [engineSelection, setEngineSelection] = useState(null);
   const [engineView, setEngineView] = useState('schedules');
@@ -205,7 +198,7 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
   const firstDate = directory.data?.historyStartDate;
   const asOf = directory.data?.asOf;
   const displayedPeriod = draft || effectivePeriod || { from: '', to: '' };
-  const detailPath = section === 'assets' && selected && selected.kind !== 'vehicles' && effectivePeriod ? `${base}/${selected.kind}/${encodeURIComponent(selected.id)}?${periodQuery(effectivePeriod)}&page=${page}` : null;
+  const detailPath = section === 'assets' && selected && selected.kind !== 'vehicles' && effectivePeriod ? `${base}/${selected.kind}/${encodeURIComponent(selected.id)}?${periodQuery(effectivePeriod)}&page=${page}${selected.tripId ? `&trip=${encodeURIComponent(selected.tripId)}` : ''}` : null;
   const detail = useWarehouse(detailPath, revision, onSessionExpired);
 
   useEffect(() => {
@@ -216,10 +209,10 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
   }, []);
 
   function open(kind, id, returnProvider = null) { setSelected({ kind, id, returnProvider }); setPage(1); }
-  function resolveStatement({ destination, payee, cycle }) {
+  function resolveStatement({ destination, payee, cycle, record }) {
     if (destination === 'contracting' && can('contracts.view')) { setContractingOwnerKey(`${payee.type}:${payee.id}`); setContractingView('contracts'); setSection('contracting'); setExpandedSections(value => ({ ...value, contracting: true })); }
     if (destination === 'calculation' && can('engines.view')) { setSection('calculation'); setExpandedSections(value => ({ ...value, calculation: true })); }
-    if (destination === 'assets' && can('assets.view')) { setPeriod({ from: cycle.startDate, to: cycle.endDate }); setDraft(null); open(payee.type === 'operator' ? 'operators' : 'providers', payee.id); setSection('assets'); setExpandedSections(value => ({ ...value, assets: true })); }
+    if (destination === 'assets' && can('assets.view')) { setPeriod({ from: record?.date || cycle.startDate, to: record?.through || record?.date || cycle.endDate }); setDraft(null); open(record?.operatorId || payee.type === 'operator' ? 'operators' : 'providers', record?.operatorId || payee.id, record?.operatorId && payee.type === 'provider' ? payee.id : null); if (record?.tripId || record?.reference) setSelected(value => ({ ...value, tripId: record.tripId, adjustmentReference: record.reference })); setSection('assets'); setExpandedSections(value => ({ ...value, assets: true })); }
   }
   function toggleSection(key) {
     setExpandedSections((previous) => ({ ...previous, [key]: section !== key || !previous[key] }));
@@ -237,13 +230,13 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
   if (section === 'none') return <div><button onClick={onBack}>All divisions</button><p>No workspace permissions are assigned to this account.</p></div>;
   return <div className="division-workspace">
     <aside className="division-sidebar" aria-label="Workspace navigation" onKeyDown={(event) => { if (event.key === 'Escape' && navigationOpen) { event.preventDefault(); closeNavigation(); } }}>
-      <button className="workspace-nav-toggle" ref={navigationToggle} aria-label={section === 'contracting' ? 'Contracting navigation' : section === 'assets' ? 'Assets navigation' : section === 'statements' ? 'Statements navigation' : 'Calculation Engine navigation'} aria-expanded={navigationOpen} aria-controls="workspace-navigation-body" onClick={() => setNavigationOpen(!navigationOpen)}><Icon name={navigationOpen ? 'close' : 'menu'} width="18" height="18" /><span>{section === 'contracting' ? 'Contracting' : section === 'assets' ? 'Assets' : section === 'statements' ? 'Statements' : 'Calculation Engine'} {section !== 'statements' && <span className="workspace-mobile-section">/ {section === 'contracting' ? contractingView === 'contracts' ? 'Profile setup' : 'Reference templates' : section === 'assets' ? 'Providers' : engineView === 'schedules' ? 'Schedule A' : 'Service Agreement'}</span>}</span></button>
+      <button className="workspace-nav-toggle" ref={navigationToggle} aria-label={section === 'contracting' ? 'Contracting navigation' : section === 'assets' ? 'Assets navigation' : section === 'statements' ? 'Statements navigation' : 'Calculation Engine navigation'} aria-expanded={navigationOpen} aria-controls="workspace-navigation-body" onClick={() => setNavigationOpen(!navigationOpen)}><Icon name={navigationOpen ? 'close' : 'menu'} width="18" height="18" /><span>{section === 'contracting' ? 'Contracting' : section === 'assets' ? 'Assets' : section === 'statements' ? 'Statements' : 'Calculation Engine'} {section !== 'statements' && <span className="workspace-mobile-section">/ {section === 'contracting' ? contractingView === 'onboarding' ? 'Onboarding' : contractingView === 'contracts' ? 'Profile setup' : 'Reference templates' : section === 'assets' ? 'Providers' : engineView === 'schedules' ? 'Schedule A' : 'Service Agreement'}</span>}</span></button>
       <div id="workspace-navigation-body" className={'division-sidebar-body' + (navigationOpen ? ' is-open' : '')}>
         <button className="back-to-divisions" onClick={onBack}><Icon name="divisions" width="17" height="17" />All divisions</button>
         <span className="workspace-nav-label">WORKSPACE</span>
         <nav className="workspace-navigation" aria-label="Division sections">
           <button hidden={!can('contracts.view')} className="workspace-section-toggle" aria-pressed={section === 'contracting'} aria-expanded={expandedSections.contracting} aria-controls="contracting-navigation" onClick={() => toggleSection('contracting')}><Icon name="document" width="18" height="18" /><span>Contracting</span><Icon name="chevron" className="workspace-chevron" width="15" height="15" /></button>
-          <nav id="contracting-navigation" className="asset-type-navigation" aria-label="Contracting sections" hidden={!can('contracts.view') || !expandedSections.contracting}>{[['contracts','Profile setup','staff'],['templates','Reference templates','document']].map(([key,label,icon])=><button key={key} aria-pressed={section==='contracting'&&contractingView===key} onClick={()=>{setSection('contracting');setContractingView(key);closeNavigation();}}><Icon name={icon} width="17" height="17" /><span className="asset-type-label">{label}</span></button>)}</nav>
+          <nav id="contracting-navigation" className="asset-type-navigation" aria-label="Contracting sections" hidden={!can('contracts.view') || !expandedSections.contracting}>{[['onboarding','Onboarding','staff'],['contracts','Profile setup','staff'],['templates','Reference templates','document']].map(([key,label,icon])=><button key={key} aria-pressed={section==='contracting'&&contractingView===key} onClick={()=>{setSection('contracting');setContractingView(key);closeNavigation();}}><Icon name={icon} width="17" height="17" /><span className="asset-type-label">{label}</span></button>)}</nav>
           <button hidden={!can('assets.view')} className="workspace-section-toggle" aria-pressed={section === 'assets'} aria-expanded={expandedSections.assets} aria-controls="asset-navigation" onClick={() => toggleSection('assets')}><Icon name="home" width="18" height="18" /><span>Assets</span><Icon name="chevron" className="workspace-chevron" width="15" height="15" /></button>
           <nav id="asset-navigation" className="asset-type-navigation" aria-label="Asset types" hidden={!can('assets.view') || !expandedSections.assets}><button aria-pressed={section === 'assets'} onClick={() => { setSection('assets'); setSelected(null); setPage(1); closeNavigation(); }}><Icon name="provider" width="17" height="17" /><span className="asset-type-label">Providers</span>{directory.data?.providers && <span className="asset-type-count">{directory.data.providers.length}</span>}</button></nav>
           <button hidden={!can('engines.view')} className="workspace-section-toggle" aria-pressed={section === 'calculation'} aria-expanded={expandedSections.calculation} aria-controls="calculation-navigation" onClick={() => toggleSection('calculation')}><Icon name="calculator" width="18" height="18" /><span>Calculation Engine</span><Icon name="chevron" className="workspace-chevron" width="15" height="15" /></button>
@@ -259,7 +252,7 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
       {rangeError && <p className="form-error" role="alert">{rangeError}</p>}
       {selected && <button className="profile-back" onClick={() => selected.returnProvider ? open('providers', selected.returnProvider) : setSelected(null)}>← {selected.returnProvider ? 'Back to provider' : 'All providers'}</button>}
       {selected?.kind === 'providers' ? <ProviderProfile key={selected.id} state={detail} retry={refresh} onOpenOperator={(id) => open('operators', id, selected.id)} onOpenVehicle={(id) => open('vehicles', id, selected.id)} vehicles={(directory.data?.vehicles || []).filter(vehicle => vehicle.providerId === selected.id || vehicle.providerIds?.includes(selected.id))} division={division} />
-        : selected?.kind === 'operators' ? <OperatorProfile key={selected.id} state={detail} retry={refresh} timezone={division.timezone} onPage={setPage} onProvider={(id) => open('providers', id)} adjustmentPath={`${base}/operators/${encodeURIComponent(selected.id)}/adjustments?${periodQuery(effectivePeriod)}`} revision={revision} onSessionExpired={onSessionExpired} division={division} />
+        : selected?.kind === 'operators' ? <OperatorProfile key={selected.id} adjustmentReference={selected.adjustmentReference} state={detail} retry={refresh} timezone={division.timezone} onPage={value => { setPage(value); setSelected(previous => ({ ...previous, tripId: null })); }} onProvider={(id) => open('providers', id)} adjustmentPath={`${base}/operators/${encodeURIComponent(selected.id)}/adjustments?${periodQuery(effectivePeriod)}`} revision={revision} onSessionExpired={onSessionExpired} division={division} />
           : <LoadState state={directory} retry={refresh}>{(data) => selected?.kind === 'vehicles' ? <VehicleProfile record={data.vehicles.find((record) => record.id === selected.id)} onProvider={(id) => open('providers', id)} onOperator={(id) => open('operators', id, selected.returnProvider)} /> : <>
             {data.unassignedRecords > 0 && <p className="directory-notice">{data.unassignedRecords} performance records are awaiting operator assignment in the warehouse.</p>}
             <DirectoryTable kind="providers" records={data.providers || []} activity={providerActivity} onActivityChange={setProviderActivity} onOpen={(id) => open('providers', id)} uber={division.serviceType === 'uber'} />

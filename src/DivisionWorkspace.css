@@ -157,3 +157,4 @@
 .provider-fleet-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 16px 20px; border: 1px solid #dce6e4; border-radius: 7px; background: #fff; color: #285c68; font: inherit; font-size: .9rem; cursor: pointer; text-align: left; }
 .provider-fleet-toggle[aria-expanded="true"] { margin-bottom: 12px; }
 .provider-fleet-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.trip-focused { background: #fff3ce; outline: 2px solid #d5a241; outline-offset: -2px; }

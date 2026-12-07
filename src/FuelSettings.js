@@ -33,8 +33,8 @@ export default function FuelSettings({ value = blank, onChange, benchmarks = [],
       </>}
     </ContractTable>
     {value.mode !== 'off' && <>
-      <p className="contract-table-note">{value.mode === 'trip' ? 'Completed trips × conditional fuel rate.' : 'Verified service miles ÷ vehicle MPG × price above threshold.'} EIA uses the service week’s Monday price; missing inputs stay pending.</p>
-      {value.locationRequirement === 'Orlando' && <p className="contract-table-note">Contract specifies Orlando. Use a statewide benchmark only if authorized by the contract.</p>}
+      
+      
       {publishedPrices && <details className="contract-price-history"><summary>Published EIA prices</summary>{publishedPrices}</details>}
     </>}
   </section>;

@@ -27,7 +27,7 @@ test('Uber directory and operator profile use Uber metrics and daily activity, w
   expect(screen.queryByRole('button', { name: /Trip ledger/ })).not.toBeInTheDocument();
   expect(screen.getByText('En-route hours')).toBeInTheDocument();
   expect(within(screen.getByRole('table')).getByText('95.0%')).toBeInTheDocument();
-  expect(screen.getByText(/04:00 to 04:00/)).toBeInTheDocument();
+  expect(screen.queryByText(/04:00 to 04:00/)).not.toBeInTheDocument();
 });
 
 test('Uber contract requirements are edited in Contracting while asset profiles remain reporting-only', async () => {

@@ -24,8 +24,8 @@ test('dated operations schedule shows verified hours and a compact duty breakdow
   expect(screen.getAllByRole('columnheader', { name: 'Scheduled revenue hours' }).length).toBeGreaterThan(0);
   expect(screen.getByText('100%', { exact: true })).toBeInTheDocument();
   expect(screen.queryByText('100%*', { exact: true })).not.toBeInTheDocument();
-  expect(screen.getByText('Review scheduled hours')).toBeInTheDocument();
-  expect(screen.getByText('Published operations schedule')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Scheduled hours' })).toBeInTheDocument();
+  expect(screen.queryByText('Published operations schedule')).not.toBeInTheDocument();
   expect(screen.queryByText(/historical coverage or change timing/)).not.toBeInTheDocument();
 });
 beforeEach(() => {
@@ -114,7 +114,7 @@ test('Uber statements show reported online hours and quality metrics without par
   expect(screen.getAllByText('Acceptance')).toHaveLength(2);
   expect(screen.getByText('Service date')).toBeInTheDocument();
   expect(screen.getByText('98%')).toBeInTheDocument();
-  expect(screen.getByText(/Some activity or metric inputs are incomplete/)).toBeInTheDocument();
+  expect(screen.getByText('Partial coverage')).toBeInTheDocument();
 });
 
 test('saved statements stay available when current source options fail', async () => {
@@ -275,13 +275,13 @@ test('calculated drafts show supported amounts and explicit gaps while keeping e
   const document = screen.getByRole('article');
   expect(document.querySelector('.statement-money-grid')).toHaveTextContent('$1,690.00');
   expect(within(document).getByText('Subtotal before gaps').nextSibling).toHaveTextContent('$1,540.00');
-  expect(screen.getByRole('heading', { name: 'Calculation gaps (1)' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Items to resolve' })).toBeInTheDocument();
   expect(screen.getByText('Reconcile completed trip mileage.')).toBeInTheDocument();
-  expect(screen.getByText('80%*')).toBeInTheDocument();
+  expect(screen.getByText('80%')).toBeInTheDocument();
   expect(screen.getByText('Unreported')).toBeInTheDocument();
   expect(screen.getByText('Reference only; not deducted')).toBeInTheDocument();
   expect(screen.getByText('Weekly')).toBeInTheDocument();
-  expect(screen.getByText(/full two-week cycle incurs two weekly charges/)).toBeInTheDocument();
+  expect(screen.queryByText(/full two-week cycle incurs two weekly charges/)).not.toBeInTheDocument();
   expect(screen.queryByText('Net payment')).not.toBeInTheDocument();
   rerender(<StatementDocument statement={{ ...preview, leaseReferences: [{ vehicleId: 'vehicle', vehicleName: '12345', amountCents: 26000 }] }} />);
   expect(screen.getByText('Not recorded in this version')).toBeInTheDocument();
@@ -299,12 +299,12 @@ test('TUI shows time inside the scheduled window and staff can review warehouse 
   expect(screen.getByText('TUI attainment')).toBeInTheDocument();
   expect(screen.queryByText('Reported attainment')).not.toBeInTheDocument();
   expect(screen.getByText('100%')).toBeInTheDocument();
-  expect(screen.getByText(/Early login, late logout, reported breaks/)).toBeInTheDocument();
-  fireEvent.click(screen.getByText('Review scheduled windows and attendance'));
+  expect(screen.queryByText(/Early login, late logout, reported breaks/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Service hours'));
   expect(screen.getByText('08:00 to 16:00')).toBeInTheDocument();
   expect(screen.getByText(/07:30 AM.*04:30 PM/)).toBeInTheDocument();
   rerender(<StatementDocument statement={statement} showReview={false} />);
-  expect(screen.queryByText('Review scheduled windows and attendance')).not.toBeInTheDocument();
+  expect(screen.queryByText('Service hours')).not.toBeInTheDocument();
   expect(screen.getByText('TUI attainment')).toBeInTheDocument();
 });
 
@@ -317,14 +317,14 @@ test('lease deductions show the source weekly amounts and preserve legacy saved 
   const calculation = { estimatedCoreCents: 500000, knownSubtotalCents: 225000, lease, gaps: [] };
   const { rerender } = render(<StatementDocument statement={{ ...preview, calculation, totals: { ...preview.totals, leaseCents: 260000 }, leaseReferences: [{ vehicleId: 'vehicle', amountCents: 26000 }] }} />);
   expect(screen.getByRole('heading', { name: 'Lease deductions' })).toBeInTheDocument();
-  expect(screen.getAllByText('Orion provider lease')).toHaveLength(2);
+  expect(screen.queryByText('Orion provider lease')).not.toBeInTheDocument();
   expect(screen.getAllByText('$1,300.00')).toHaveLength(4);
   expect(screen.queryByText('Reference only; not deducted')).not.toBeInTheDocument();
   expect(screen.getByText('$2,600.00')).toBeInTheDocument();
-  expect(screen.getByText(/vehicle counts do not multiply them/)).toBeInTheDocument();
+  expect(screen.queryByText(/vehicle counts do not multiply them/)).not.toBeInTheDocument();
   rerender(<StatementDocument statement={{ ...preview, calculation: { ...calculation, lease: { ...lease, complete: false, rows: [{ from: '2026-11-16', through: '2026-11-22', status: 'pending', reason: 'The lease starts within this week.' }, lease.rows[1]] } } }} />);
   expect(screen.getByText('The lease starts within this week.')).toBeInTheDocument();
-  expect(screen.getByText(/Only supported charges are deducted/)).toBeInTheDocument();
+  expect(screen.queryByText(/Only supported charges are deducted/)).not.toBeInTheDocument();
 });
 
 test('contract core targets and route windows are distinct from the operating revenue schedule', () => {
@@ -337,8 +337,23 @@ test('contract core targets and route windows are distinct from the operating re
     commitment: { source: 'contract', historical: true, basis: 'Contracted core hours' }, operationsSchedule: { source: 'operations', hours: 51.75, historical: true, rows: [] } }] }} />);
   expect(screen.getByRole('columnheader', { name: 'Contracted core hours' })).toBeInTheDocument();
   expect(screen.getByText('90.43%')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Contracted route windows' })).toBeInTheDocument();
-  expect(screen.getByText('308')).toBeInTheDocument();
-  expect(screen.getByText('57.5 total for this payee')).toBeInTheDocument();
-  expect(screen.getByText(/Revenue-hour factors and missed work do not reduce/)).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Contracted route windows' })).not.toBeInTheDocument();
+  expect(screen.queryByText('308')).not.toBeInTheDocument();
+  expect(screen.getByText('57.5')).toBeInTheDocument();
+  expect(screen.queryByText(/Revenue-hour factors and missed work do not reduce/)).not.toBeInTheDocument();
+});
+
+
+test('partial TUI keeps the available percentage and distinguishes pending incentives from confirmed zero', () => {
+  const calculation = { tui: { hours: 40, rows: [] }, earnedIncentiveCents: 0, incentiveComplete: false, estimatedCoreCents: 10000, knownSubtotalCents: 10000, gaps: [] };
+  const statement = { ...preview, calculation, weekly: [{ ...preview.weekly[0], tui: { hours: 40, records: 5, missingRecords: 1 }, contractedHours: 50, attainment: null, availableTuiAttainment: .8, tier: 'Eligibility review', calculation }] };
+  const { rerender } = render(<StatementDocument statement={statement} />);
+  expect(screen.getByText('80%')).toBeInTheDocument();
+  expect(screen.getByText('Partial - eligibility pending')).toBeInTheDocument();
+  expect(screen.getByText('4 / 5 duties available')).toBeInTheDocument();
+  expect(screen.getByText('TUI incentive').parentElement).toHaveTextContent('Pending');
+  expect(screen.queryByText('Schedule A & service agreement')).not.toBeInTheDocument();
+  expect(screen.queryByText('Calculated from reported information')).not.toBeInTheDocument();
+  rerender(<StatementDocument statement={{ ...statement, calculation: { ...calculation, incentiveComplete: true } }} />);
+  expect(screen.getByText('TUI incentive').parentElement).toHaveTextContent('$0.00');
 });

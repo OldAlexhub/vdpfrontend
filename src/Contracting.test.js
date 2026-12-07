@@ -36,7 +36,7 @@ test('setup reflects entered rates and edits existing profile terms without prep
   fireEvent.change(await screen.findByLabelText('Service terms'),{target:{value:'Reviewed service terms'}});
   fireEvent.change(screen.getByLabelText('Change note'),{target:{value:'Initial terms'}});
   fireEvent.click(screen.getByRole('button',{name:'Save operator version'}));
-  await screen.findByText('Profile terms saved. Earlier versions remain in history.');
+  await screen.findByText('Profile terms saved.');
   const post=global.fetch.mock.calls.find(([,options])=>options?.method==='POST');
   expect(post[0]).toBe('/api/staff/divisions/division/calculation-engine/agreements/agreement/versions');
   expect(JSON.parse(post[1].body)).toMatchObject({operatorId:'operator',providerId:null,terms:{notes:'Reviewed service terms'}});

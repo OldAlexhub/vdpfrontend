@@ -30,6 +30,6 @@ export default function ContractCoreSettings({ value, onChange }) {
         <td><button type="button" aria-label={`Remove contract route ${index + 1}`} onClick={() => onChange({ ...value, routes: value.routes.filter((_, i) => i !== index) })}>Remove</button></td></tr>)}
     </tbody></table></div>
     <button type="button" disabled={value.routes.length >= 50} onClick={() => onChange({ ...value, routes: [...value.routes, { route: '', days: 'MON, TUE, WED, THU, FRI', start: '', end: '' }] })}>Add contracted route</button>
-    <p className="contract-table-note">Enter this payee's total weekly commitment and the route windows in Schedule A. Missed work does not reduce the commitment. Revenue hours do not determine the TUI target. Changes follow this version's effective date.</p>
+    
   </section>;
 }

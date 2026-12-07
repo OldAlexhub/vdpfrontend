@@ -28,6 +28,6 @@ export default function TuiSettings({ value, onChange, rules, rates, rateField, 
       {value.tiers.map((tier, index) => <tr key={index}><th scope="row">{lockStructure ? `${tier.minPercent}%` : <input aria-label={`Tier ${index + 1} minimum percent`} type="number" min="0.01" max="100" step="0.01" required value={tier.minPercent} onChange={(event) => onChange({ ...value, tiers: value.tiers.map((row, i) => i === index ? { ...row, minPercent: Number(event.target.value) } : row) })} />} – {value.tiers[index + 1] ? `<${value.tiers[index + 1].minPercent}%` : '100%'}</th>{fields.map((key, column) => <td key={key}>{input(`Tier ${index + 1} ${['trip fare', 'middle-mile fare', 'excess-mile rate'][column]}`, tier[key], (next) => onChange({ ...value, tiers: value.tiers.map((row, i) => i === index ? { ...row, [key]: next } : row) }))}</td>)}</tr>)}
       </tbody>
     </table></div>}
-    <p className="contract-table-note">{value.enabled ? 'Only logged-in time within the scheduled window counts toward TUI.' : 'TUI is off. All tier values stay saved; base rates apply.'}{distance && ' Tier fares are total rates, not amounts to add to base pay.'}{distance && !lockStructure && ' Flat top-up reference rows are not used with mileage tiers.'} Changes start on the effective date.</p>
+    
   </section>;
 }

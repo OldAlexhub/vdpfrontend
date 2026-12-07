@@ -1,3 +1,4 @@
+import StatementGaps from './StatementGaps';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { usePermissions } from './Permissions';
@@ -85,11 +86,11 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const push = entries => perform(() => api(base + '/statement-releases', { method: 'POST', body: JSON.stringify({ entries: entries.map(row => ({ statementId: row.id, reviewId: row.review.id })) }) }), `${entries.length} VDP${entries.length === 1 ? '' : 's'} pushed to provider portals.`);
   async function refreshSource(cycle = cycleId) {
     setTab('vdps'); setSelection(previous => ({ ...previous, cycleId: cycle, year: cycle.slice(4, 8) }));
-    await perform(() => api(base + '/statement-runs', { method: 'POST', body: JSON.stringify({ cycleId: cycle, refresh: true }) }), 'Reading source data and recalculating. Released versions remain in history.');
+    await perform(() => api(base + '/statement-runs', { method: 'POST', body: JSON.stringify({ cycleId: cycle, refresh: true }) }), 'Recalculating VDPs...');
   }
-  const routeTo = destination => onResolve?.({ destination, payee: current.payee, cycle: current.cycle });
+  const routeTo = (destination, record) => onResolve?.({ destination, payee: current.payee, cycle: current.cycle, ...(record ? { record } : {}) });
   return <section className="vdp-workspace" aria-label="VDP accounting workspace">
-    <header className="vdp-heading"><div><h2>Statements</h2><p>Automatic VDPs → Accounting review → Provider release</p></div><span className="vdp-subtle">Amounts come from reported data and dated terms.</span></header>
+    <header className="vdp-heading"><div><h2>Statements</h2></div></header>
     <div className="vdp-tabs" role="group" aria-label="Statement workspace sections"><button aria-pressed={tab === 'vdps'} onClick={() => setTab('vdps')}>VDPs</button><button aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>Provider questions</button></div>
     {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="statement-notice" role="status">{notice}</p>}
     {tab === 'questions' ? <StatementQuestions base={base} canReply={can('statements.respond')} onRefreshCycle={canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} /> : <>
@@ -105,12 +106,12 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {can('statements.review') && !current.review && !showingHistory && <button className="statement-primary" disabled={busy || !current.readiness.ready || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => review(current)}>Mark reviewed</button>}
         {can('statements.release') && pushable(current) && !showingHistory && <button className="statement-primary" disabled={busy || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => push([current])}>Push to provider</button>}
         <button disabled={!document} onClick={() => window.print()}>Print / Save PDF</button></div>
-        {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator: accounting VDP only. Portal access begins after they become a provider.</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
+        {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator - Internal statement</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
-        {current.release && <p className="vdp-subtle">{approvalLabel(current)}{current.release.approval ? ` · ${new Date(current.release.approval.at).toLocaleString()}` : ''}. Submission deadline: {statementDate(current.cycle.submissionCloseDate)} (Eastern time).</p>}
+        {current.release && <p className="vdp-subtle">{approvalLabel(current)}{current.release.approval ? ` · ${new Date(current.release.approval.at).toLocaleString()}` : ''}</p>}
         <details className="vdp-history"><summary>Saved versions ({history.length})</summary><div className="vdp-toolbar">{history.map(row => <button key={row.id} aria-pressed={(historyId || current.id) === row.id} onClick={() => setHistoryId(row.id)}>v{row.version} · {new Date(row.createdAt).toLocaleString()}{row.id === current.id ? ' · Current' : ''}</button>)}</div></details>
         {showingHistory && <p className="statement-notice">Viewing saved v{document?.version}. Its figures stay unchanged. <button onClick={() => setHistoryId('')}>Back to current calculation</button></p>}
-        {!showingHistory && !!current.readiness.gaps.length && <section className="vdp-gaps" aria-label="Items to resolve"><h3>Items to resolve ({current.readiness.gaps.length})</h3><p>Fix the source record or contract settings, then refresh. Accounting cannot override amounts.</p><div className="vdp-table-scroll"><table><thead><tr><th>Category</th><th>Finding</th><th>Next step</th></tr></thead><tbody>{current.readiness.gaps.map(gap => <tr key={gap.code}><td>{gap.category}</td><th scope="row">{gap.message}{gap.count > 1 && <small>{gap.count} affected records / periods</small>}</th><td><p>{gap.action}</p>{onResolve && ((gap.destination === 'contracting' && can('contracts.view')) || (gap.destination === 'calculation' && can('engines.view')) || (gap.destination === 'assets' && can('assets.view'))) && <button onClick={() => routeTo(gap.destination)}>Open {gap.destination === 'assets' ? 'reporting' : gap.destination === 'contracting' ? 'profile setup' : 'engine'}</button>}</td></tr>)}</tbody></table></div></section>}
+        {!showingHistory && !!current.readiness.gaps.length && <section className="vdp-gaps" aria-label="Items to resolve"><h3>Items to resolve</h3><StatementGaps gaps={current.readiness.gaps} onResolve={routeTo} can={can} /></section>}
         {documentError && <p className="form-error" role="alert">{documentError}</p>}
         {document && <StatementDocument statement={document} showGapList={showingHistory} />}
         {!!current.questionCount && document?.stream && <StatementQuestions base={base} stream={document.stream} canReply={can('statements.respond')} onRefreshCycle={canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} />}

@@ -9,9 +9,7 @@ import ContractCoreSettings, { coreDraft, corePayload, ContractCoreSummary } fro
 const money = (cents) => cents === null ? 'Not specified' : (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const period = (version) => version.effectiveFrom ? `${version.effectiveFrom} through ${version.effectiveThrough || 'ongoing'}` : version.effectiveThrough ? `Initial settings through ${version.effectiveThrough}` : 'Initial settings';
 
-export default function EngineVersions({ document, kind, divisionId, providerId = null, operatorId = null, today, on, onSaved, onSessionExpired, fuelBenchmarks = [], lockStructure = false }) {
-  const can = usePermissions(), editable = can('engines.edit') || (lockStructure && can('contracts.edit'));
-  const initialDraft = () => ({ effectiveFrom: on >= today ? on : today, reason: '', expectedRevisionId: document.latestRevisionId || null,
+export const contractDraft = (document, today, on = today, lockStructure = true) => ({ effectiveFrom: on >= today ? on : today, reason: '', expectedRevisionId: document.latestRevisionId || null,
     terms: { name: document.name, tuiMode: document.tuiMode, ...(document.agreementId ? { agreementId: document.agreementId } : {}), paymentBasis: document.paymentBasis || '', notes: (document.notes || []).join('\n'), contractReference: document.contractReference || '',
       rules: document.rules || { model: 'review', baseMiles: 5, flatMiles: 8 },
       fuel: document.fuel || { mode: 'off', benchmark: '', threshold: '', comparison: 'gt', mpg: {} }, profileContract: lockStructure,
@@ -19,6 +17,10 @@ export default function EngineVersions({ document, kind, divisionId, providerId 
       contractCore: coreDraft(document.contractCore),
       rates: (document.rates || []).map((rate) => ({ label: rate.label, role: rate.role || 'reference', unit: rate.unit, amount: rate.amountCents === null ? '' : (rate.amountCents / 100).toFixed(2) })),
       ...(document.uberStandards ? { uberStandards: document.uberStandards.map(({ label, requirement }) => ({ label, requirement })) } : {}) } });
+
+export default function EngineVersions({ document, kind, divisionId, providerId = null, operatorId = null, today, on, onSaved, onSessionExpired, fuelBenchmarks = [], lockStructure = false }) {
+  const can = usePermissions(), editable = can('engines.edit') || (lockStructure && can('contracts.edit'));
+  const initialDraft = () => contractDraft(document, today, on, lockStructure);
   const [draft, setDraft] = useState(initialDraft);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -42,11 +44,11 @@ export default function EngineVersions({ document, kind, divisionId, providerId 
   }
   return <section className="engine-versions" aria-label="Versions and updates">
     <div className="engine-version-summary"><div><strong>{(providerId || operatorId) && document.inherited ? 'Using division defaults' : selected?.number ? `Version ${selected.number}` : 'Initial settings'}</strong><span>{selected ? period(selected) : 'Ready to configure'}</span></div></div>
-    {selected?.handover && <p className="contract-table-note">Carried forward from {selected.handover.operatorName || 'the owner'}’s independent-operator terms. Provider changes are saved separately from the earlier individual terms.</p>}
+    
     {draft && <form className={`engine-editor${lockStructure ? ' engine-profile-editor' : ''}`} onSubmit={save} onInvalidCapture={(event) => { let section = event.target.closest('details'); while (section) { section.open = true; section = section.parentElement?.closest('details'); } }} aria-label={isSchedule ? 'Update Schedule A' : 'Update service agreement'}>
       {!lockStructure && <><h5>{isSchedule ? 'Fill in engine settings' : 'Fill in service terms'}</h5>
       <p>{(providerId || operatorId) ? 'Save a dedicated version for this payee. Their rates stay separate from division defaults.' : 'These settings are the division defaults. Providers can have their own signed-contract terms.'} Choose when the version starts; earlier dates retain their existing terms.</p></>}
-      {!editable && <p className="contract-table-note">Your account has view-only access to these terms.</p>}
+      
       <fieldset disabled={saving || !editable}>
         {lockStructure ? <ProfileContractFields draft={draft} setDraft={setDraft} term={term} rateField={rateField} isSchedule={isSchedule} today={today} fuelBenchmarks={fuelBenchmarks} divisionId={divisionId} on={on} onSessionExpired={onSessionExpired} /> : <>
         <div className="engine-edit-grid"><label>Effective from<input type="date" min={today} max="2100-12-31" required value={draft.effectiveFrom} onChange={(event) => setDraft({ ...draft, effectiveFrom: event.target.value })} /></label><label>Name<input required maxLength="160" value={draft.terms.name} onChange={(event) => term('name', event.target.value)} /></label></div>
@@ -80,7 +82,7 @@ export default function EngineVersions({ document, kind, divisionId, providerId 
         </>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="engine-edit-actions"><button className="engine-save" type="submit">{saving ? 'Saving…' : operatorId ? 'Save operator version' : providerId ? 'Save provider version' : 'Save new version'}</button><button type="button" onClick={startEdit}>Reset</button></div>
-        {lockStructure && <p className="contract-table-note">Changes apply from the effective date. Earlier versions stay in history.</p>}
+        
       </fieldset>
     </form>}
     {!!document.history?.length && <details className="engine-history"><summary>Version history ({document.history.length})</summary><p>Every saved copy is retained. Choose a date above to review the terms that apply on that date.</p>{[...document.history].reverse().map((version) => <details className="engine-history-entry" key={version.id}><summary>{version.number ? `Version ${version.number}` : 'Initial settings'} · {period(version)}{version.superseded ? ' · Replaced by a later correction' : ''}</summary><p><strong>{version.reason}</strong>{version.createdBy && <> · {version.createdBy.name} · {new Date(version.createdAt).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET</>}</p><p>{version.terms.name} · {version.terms.tuiMode === 'tui' ? 'TUI' : 'Non-TUI'}{version.terms.paymentBasis && ` · ${version.terms.paymentBasis}`}</p>{version.terms.tuiMode === 'tui' && <TuiHistory value={version.terms.tui} />}<ContractCoreSummary value={version.terms.contractCore} />{version.terms.rates && <ul>{version.terms.rates.map((rate, i) => <li key={i}>{rate.label}: {money(rate.amountCents)} / {rate.unit}</li>)}</ul>}{version.terms.notes.map((note, i) => <p key={i}>{note}</p>)}{version.terms.uberStandards && <dl>{version.terms.uberStandards.map((rule, i) => <div key={i}><dt>{rule.label}</dt><dd>{rule.requirement}</dd></div>)}</dl>}</details>)}</details>}

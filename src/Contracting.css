@@ -42,9 +42,6 @@
 .contract-document-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 18px 0 14px; }
 .contract-document-tabs button[aria-pressed=true] { background: #087c82; border-color: #087c82; color: #fff; }
 .contract-notice { background: #edf6f0; border: 1px solid #d2e4d7; border-radius: 6px; padding: 12px; }
-.contract-upload { border: 1px solid #d8e5e8; padding: 14px; border-radius: 7px; margin-bottom: 18px; background: white; }
-.contract-upload > summary { cursor: pointer; font-size: .88rem; font-weight: 600; }
-.contract-upload .profile-contracts { border: 0; margin-bottom: 0; padding: 0; max-width: 750px; }
 .contract-signature h3 { margin: 0 0 15px; }
 .contract-signature .contract-entry-table { margin: 12px 0; }
 .contract-signature-preview { margin: 16px 0; padding: 22px; background: #f7f9fb; color: #172c51; font: italic 32px Georgia, serif; overflow-wrap: anywhere; border: 1px dashed #aebfcc; }

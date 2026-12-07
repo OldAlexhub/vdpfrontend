@@ -190,7 +190,7 @@ test('Uber missing trips and OTP are shown as unavailable rather than fabricated
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Provider A' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Operator A' }));
-  expect(await screen.findByText(/Uber supplies daily totals/)).toBeInTheDocument();
-  expect(screen.getByText(/No trip-level records supplied/)).toBeInTheDocument();
+  expect(screen.queryByText(/Uber supplies daily totals/)).not.toBeInTheDocument();
+  expect(await screen.findByText(/No trip-level records supplied/)).toBeInTheDocument();
   expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
 });
