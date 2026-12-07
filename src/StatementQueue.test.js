@@ -81,5 +81,60 @@ test('missing inputs block review and offer a compact download; read-only staff 
   await screen.findByRole('article', { name: 'Statement for Example Transit' });
   expect(screen.queryByRole('button', { name: 'Mark reviewed' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Push to provider' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Refresh from source' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
+});
+
+test.each(['changed', 'unchanged', 'failed'])('Sync now preserves the open VDP and reports a %s result without restarting automatic generation', async outcome => {
+  const originalFetch = global.fetch.getMockImplementation();
+  let run = null;
+  global.fetch.mockImplementation(async (url, options) => {
+    if (url.endsWith('statement-runs') && JSON.parse(options.body).refresh) {
+      run = { id: 'manual-sync', running: true, refreshing: true, queued: false, total: 1, processed: 0, changed: 0, unchanged: 0, errors: [] };
+      return response({ accepted: true, run: clone(run) }, 202);
+    }
+    if (url.includes('statement-queue') && run) return response({ rows: clone(rows), run: clone(run) });
+    if (url.endsWith('/statements/draft-v2')) return response({ ...document, id: 'draft-v2', version: 2 });
+    return originalFetch(url, options);
+  });
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));
+  await screen.findByRole('article', { name: 'Statement for Example Transit' });
+  fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  expect(await screen.findByRole('button', { name: 'Syncing…' })).toBeDisabled();
+  expect(screen.getByRole('article', { name: 'Statement for Example Transit' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Mark reviewed' })).toBeDisabled();
+  const posts = global.fetch.mock.calls.filter(([url]) => url.endsWith('statement-runs'));
+  expect(posts).toHaveLength(2);
+  expect(JSON.parse(posts[1][1].body)).toEqual({ cycleId: cycle.id, refresh: true, statementId: 'draft' });
+  run = { ...run, running: false, completedAt: '2026-12-07T19:30:00Z', processed: 1,
+    changed: outcome === 'changed' ? 1 : 0, unchanged: outcome === 'unchanged' ? 1 : 0,
+    errors: outcome === 'failed' ? [{ message: 'Source data could not be loaded. The previous VDP is retained.' }] : [] };
+  if (outcome === 'changed') rows = [{ ...readyRow, id: 'draft-v2', version: 2 }];
+  fireEvent(window, new Event('focus'));
+  const message = outcome === 'changed' ? 'Sync complete. 1 VDP updated.' : outcome === 'unchanged'
+    ? 'Sync complete. No changes found in the warehouse.' : 'Sync finished with errors. Previous VDPs were retained where data could not be refreshed.';
+  await screen.findByText(message);
+  expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+  expect(await screen.findByRole('article', { name: 'Statement for Example Transit' })).toBeInTheDocument();
+  expect(global.fetch.mock.calls.filter(([url]) => url.endsWith('statement-runs'))).toHaveLength(2);
+  expect(screen.queryByText('Loading automatic VDPs…')).not.toBeInTheDocument();
+});
+
+test.each(['restarted', 'another-sync'])('manual sync resolves after the server has %s instead of leaving a permanent spinner', async outcome => {
+  const originalFetch = global.fetch.getMockImplementation(); let requested = false, finished = false;
+  const ownRun = { id: 'own-sync', running: true, refreshing: true, errors: [], changed: 0 };
+  global.fetch.mockImplementation(async (url, options) => {
+    if (url.endsWith('statement-runs') && JSON.parse(options.body).refresh) { requested = true; return response({ accepted: true, run: ownRun }, 202); }
+    if (url.includes('statement-queue') && requested) return response({ rows: clone(rows), run: !finished ? ownRun : outcome === 'restarted' ? null
+      : { id: 'another-sync', running: false, errors: [], completed: [{ ...ownRun, running: false }] } });
+    return originalFetch(url, options);
+  });
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));
+  await screen.findByRole('article', { name: 'Statement for Example Transit' });
+  fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+  await screen.findByRole('button', { name: 'Syncing…' });
+  finished = true; fireEvent(window, new Event('focus'));
+  await screen.findByText(outcome === 'restarted' ? 'Sync was interrupted. Sync again to update this VDP.' : 'Sync complete. No changes found in the warehouse.');
+  expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
 });
