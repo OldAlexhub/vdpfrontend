@@ -276,7 +276,8 @@ test('calculated drafts show supported amounts and explicit gaps while keeping e
   expect(document.querySelector('.statement-money-grid')).toHaveTextContent('$1,690.00');
   expect(within(document).getByText('Subtotal before gaps').nextSibling).toHaveTextContent('$1,540.00');
   expect(screen.getByRole('heading', { name: 'Items to resolve' })).toBeInTheDocument();
-  expect(screen.getByText('Reconcile completed trip mileage.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Download Excel' })).toBeEnabled();
+  expect(screen.queryByText('Reconcile completed trip mileage.')).not.toBeInTheDocument();
   expect(screen.getByText('80%')).toBeInTheDocument();
   expect(screen.getByText('Unreported')).toBeInTheDocument();
   expect(screen.getByText('Reference only; not deducted')).toBeInTheDocument();

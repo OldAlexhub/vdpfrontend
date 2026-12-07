@@ -56,13 +56,15 @@ test('batch selection includes only reviewed providers with portal access, exclu
   expect(JSON.parse(global.fetch.mock.calls.find(([url]) => url.endsWith('statement-releases'))[1].body).entries).toHaveLength(1);
 });
 
-test('missing inputs block review and link directly to the affected profile; read-only staff cannot review or release', async () => {
+test('missing inputs block review and offer a compact download; read-only staff cannot review or release', async () => {
   const onResolve = jest.fn(); rows[0] = { ...readyRow, status: 'needs_data', readiness: { ready: false, amountCents: 10000, gaps: [{ code: 'core_rate', category: 'Contract settings', message: 'Enter provider rates', action: 'Complete the profile terms.', destination: 'contracting' }] } };
   const { unmount } = render(<StatementQueue division={division} onResolve={onResolve} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));
   expect(await screen.findByRole('button', { name: 'Mark reviewed' })).toBeDisabled();
-  fireEvent.click(within(screen.getByRole('region', { name: 'Items to resolve' })).getByRole('button', { name: 'Open profile setup' }));
-  expect(onResolve).toHaveBeenCalledWith({ destination: 'contracting', payee, cycle });
+  const card = within(screen.getByRole('region', { name: 'Items to resolve' }));
+  expect(card.getByRole('button', { name: 'Download Excel' })).toBeInTheDocument();
+  expect(card.queryByRole('table')).not.toBeInTheDocument();
+  expect(onResolve).not.toHaveBeenCalled();
   unmount(); sessionStorage.clear(); rows = [readyRow];
   render(<PermissionContext.Provider value={{ role: 'staff', permissions: ['statements.view'] }}><StatementQueue division={division} /></PermissionContext.Provider>);
   fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));

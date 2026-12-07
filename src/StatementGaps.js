@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import StatementGapDownload from './StatementGapDownload';
 
-export default function StatementGaps({ gaps = [], onResolve, can = () => false, initialQuery = '' }) {
+export default function StatementGaps({ gaps = [], onResolve, can = () => false, initialQuery = '', divisionCode, statement }) {
   const [query, setQuery] = useState(initialQuery);
   const [page, setPage] = useState(1);
+  if ((divisionCode || statement?.division?.code) === 'DIV_13') return gaps.length ? <StatementGapDownload key={statement?.id || 'preview'} statement={statement} gaps={gaps} /> : null;
   const rows = gaps.flatMap(gap => (gap.records?.length ? gap.records : [{}]).map((record, index) => ({ gap, record, key: `${gap.code}:${index}` })));
   const filtered = rows.filter(({ gap, record }) => [record.tripId, record.reference, record.date, record.through, record.operatorName, record.providerName, record.route, record.field, record.reason || gap.message].filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const pages = Math.max(1, Math.ceil(filtered.length / 25)), current = Math.min(page, pages);

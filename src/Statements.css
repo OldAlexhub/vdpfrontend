@@ -100,6 +100,13 @@
 .statement-gap-search { display: grid; gap: 6px; max-width: 380px; margin: 12px 0; }
 .statement-gap-search input { padding: 9px 12px; border: 1px solid #ccd5dd; border-radius: 6px; }
 .statement-gap-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.statement-gap-download { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: #f3f7f5; border: 1px solid #dce6e2; border-radius: 8px; }
+.statement-gap-download p { margin: 0; color: #526d5c; font-size: .875rem; }
+.statement-gap-download button { padding: 9px 14px; background: white; color: #285b4e; border: 1px solid #c8dacf; border-radius: 5px; font: inherit; font-size: .875rem; cursor: pointer; }
+.statement-gap-download button:disabled { opacity: .55; cursor: default; }
+.statement-gap-download [role="alert"] { flex-basis: 100%; }
+.statement-pending-compact { background: none; border: 0; padding: 0; }
+@media print { .statement-gap-download button { display: none; } .statement-gap-download > p:first-child { display: none; } .statement-gap-download { display: none; } .statement-pending-compact { display: none; } }
 .statement-table thead th { white-space: nowrap; word-break: normal; }
 @media (max-width: 700px) {
   .vdp-gaps .statement-gap-table { min-width: 0; }
