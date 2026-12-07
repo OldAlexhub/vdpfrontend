@@ -30,3 +30,14 @@ test('daily tolls retain the reported amount and transaction while driver matchi
   expect(screen.queryByText('Candidate Driver')).not.toBeInTheDocument();
   expect(screen.getByText(/matching unresolved/)).toBeInTheDocument();
 });
+
+test('Division 13 adjustments show dates, vehicles and amounts without raw plaza notes or matching explanations', () => {
+  render(<StatementAdjustments {...props} divisionCode="DIV_13" adjustments={[{ id: 'sunpass:524', reference: '524', date: '2026-11-24', vehicleNames: '4593', category: 'tolls', type: 'Toll', treatment: 'expense', amountCents: 153, description: 'SH71 Direct Connector Entry' }]}
+    financial={{ status: 'available', reviewRecords: [{ id: 'unresolved', date: '2026-11-25', type: 'Bonus', amountCents: 1000, reason: 'A long matching explanation.' }] }} />);
+  expect(screen.getByText('$1.53')).toBeInTheDocument();
+  expect(screen.getByText('Vehicle 4593')).toBeInTheDocument();
+  expect(screen.getByText('2026-11-24')).toBeInTheDocument();
+  expect(screen.queryByRole('columnheader', { name: 'Note' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/SH71|long matching explanation|524/)).not.toBeInTheDocument();
+  expect(screen.getByText('Unresolved')).toBeInTheDocument();
+});

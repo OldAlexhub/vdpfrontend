@@ -58,6 +58,11 @@
 .contract-profile-records { margin-top: 12px; padding: 10px 0; border-top: 1px solid #e3eaee; font-size: .8rem; }
 .contract-profile-records summary { cursor: pointer; }
 .contract-profile-records p { margin: 6px 0; }
+.contract-route-picker { margin: 18px 0; }
+.contract-route-picker h5 { font-size: .95rem; margin: 0 0 10px; }
+.profile-contracts .contract-route-picker input[type=checkbox] { width: 18px; min-height: 18px; height: 18px; }
+.contract-route-picker .contract-table-scroll { max-height: 380px; overflow: auto; }
+.contract-route-picker thead { position: sticky; top: 0; background: #f3f7f8; z-index: 1; }
 @media(max-width:650px) {
   .contracting-heading { align-items: start; }
   .contracting-toolbar { align-items: start; flex-direction: column; gap: 10px; }

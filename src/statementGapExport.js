@@ -42,6 +42,7 @@ export function statementGapRows(statement, gaps = statement?.calculation?.gaps 
       miles: numeric(record.miles), expectedTrips: numeric(record.expectedTrips), matchedTrips: numeric(record.matchedTrips),
       amount: Number.isSafeInteger(record.amountCents) ? record.amountCents / 100 : null,
       treatment: record.treatment || null,
+      importPending: record.issueKind === 'pivit_timing_import',
       fields: new Set(), details: new Set([clean(record.reason || gap.message)]), highlights: new Set(), missing: new Set(),
     };
     const mark = (key, label, missing) => {
@@ -112,7 +113,7 @@ export function statementGapWorkbook(statement, gaps) {
     return visible.map(([key, , , kind], index) => {
     let value = row[key];
     if (value instanceof Set) value = [...value].filter(Boolean).join('\n');
-    if (row.missing.has(key)) value = 'Missing';
+    if (row.missing.has(key)) value = row.importPending && ['pullout', 'pullin'].includes(key) ? 'Not imported' : 'Missing';
     else if (kind === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value || '')) value = new Date(value + 'T00:00:00Z');
     else if (kind === 'instant' && value) value = localInstant(value, row.timezone);
     const highlight = row.highlights.has(key) || key === 'fields';

@@ -27,6 +27,14 @@ test('exports only recorded gaps, retaining known clocks, zero amounts and exact
   expect(JSON.stringify(statement)).toBe(before);
 });
 
+test('Pivit import gaps retain the known clock and identify the unimported clock accurately', () => {
+  const book = statementGapWorkbook(statement, [{ code: 'tui_attendance', records: [{ ...duty, issueKind: 'pivit_timing_import',
+    reason: 'Pull-in time is absent from the imported Pivit duty.' }] }]);
+  const headers = book.data[1].map(cell => cell.value), row = book.data[2];
+  expect(row[headers.indexOf('Pull-in')]).toMatchObject({ value: 'Not imported', backgroundColor: '#FFF2CC' });
+  expect(row[headers.indexOf('Pullout')].value.toISOString()).toBe('2026-11-16T06:00:00.000Z');
+});
+
 test('never takes another operator or an ambiguous duty clock; explicit missing cells stay missing', () => {
   const other = { ...statement, calculation: { tui: { rows: [
     ...statement.calculation.tui.rows, { ...statement.calculation.tui.rows[0], actualEndAt: '2026-11-17T00:00:00Z' },

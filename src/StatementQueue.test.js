@@ -56,6 +56,16 @@ test('batch selection includes only reviewed providers with portal access, exclu
   expect(JSON.parse(global.fetch.mock.calls.find(([url]) => url.endsWith('statement-releases'))[1].body).entries).toHaveLength(1);
 });
 
+test('an incomplete Pivit import has a specific status and still protects review until refreshed', async () => {
+  rows[0] = { ...readyRow, status: 'needs_data', readiness: { ready: false, amountCents: 10000,
+    gaps: [{ code: 'tui_attendance', records: [{ issueKind: 'pivit_timing_import', date: '2026-11-18', route: '309' }] }] } };
+  render(<StatementQueue division={division} />);
+  expect(await screen.findByText('Awaiting Pivit refresh')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open VDP' }));
+  expect(await screen.findByRole('button', { name: 'Mark reviewed' })).toBeDisabled();
+  expect(screen.getByText('Awaiting Pivit refresh')).toBeInTheDocument();
+});
+
 test('missing inputs block review and offer a compact download; read-only staff cannot review or release', async () => {
   const onResolve = jest.fn(); rows[0] = { ...readyRow, status: 'needs_data', readiness: { ready: false, amountCents: 10000, gaps: [{ code: 'core_rate', category: 'Contract settings', message: 'Enter provider rates', action: 'Complete the profile terms.', destination: 'contracting' }] } };
   const { unmount } = render(<StatementQueue division={division} onResolve={onResolve} />);

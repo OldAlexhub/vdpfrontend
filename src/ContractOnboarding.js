@@ -32,14 +32,25 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
   const agreements = data?.templates.filter(row => row.branch === 'serviceagreement' && row.status === 'ready' && row.tuiMode === schedule?.tuiMode && data.view.agreements.some(item => item.id === row.financeId)) || [];
   const agreement = agreements.find(row => row.id === agreementId) || agreements.find(row => row.financeId === scheduleTerms?.agreementId) || (agreements.length === 1 ? agreements[0] : null);
   const documents = [agreement, schedule].filter(Boolean);
+  const selectedRoutes = drafts[schedule?.financeId]?.routeIds || [];
+  const routesReady = !data?.contractRoutes?.applicable || (!!data.contractRoutes.timezone && selectedRoutes.length > 0
+    && selectedRoutes.every(id => data.contractRoutes.routes.some(row => row.id === id && row.weeklyMinutes !== null)));
+  async function refreshRoutes() {
+    setBusy(true); setError('');
+    try {
+      const result = await api(`${base}/prepare?${new URLSearchParams({ payeeKey: payee.key, on, refresh: 'true' })}`);
+      setData(previous => ({ ...previous, contractRoutes: result.contractRoutes }));
+    } catch (error) { failure(error, onSessionExpired, setError); } finally { setBusy(false); }
+  }
   async function prepare(event) {
-    event.preventDefault(); if (!schedule || !agreement) return;
+    event.preventDefault(); if (!schedule || !agreement || !routesReady) return;
     setBusy(true); setError('');
     try {
       const documents = [agreement, schedule].map(template => {
         const draft = drafts[template.financeId];
         return { branch: template.branch, templateId: template.id, expectedRevisionId: draft.expectedRevisionId, values: values[template.id] || {},
-          terms: { ...draft.terms, tui: tuiPayload(draft.terms.tui), contractCore: corePayload(draft.terms.contractCore) } };
+          ...(template.branch === 'schedulea' && data.contractRoutes?.applicable ? { routeIds: draft.routeIds || [] } : {}),
+          terms: { ...draft.terms, tui: tuiPayload(draft.terms.tui), contractCore: data.contractRoutes?.applicable ? undefined : corePayload(draft.terms.contractCore) } };
       });
       onPrepared(await api(`${base}/contracts`, { method: 'POST', body: JSON.stringify({ payeeKey: payee.key, effectiveDate: on, contractor: person, documents }) }));
     } catch (error) { failure(error, onSessionExpired, setError); } finally { setBusy(false); }
@@ -61,12 +72,12 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
         const setDraft = next => setDrafts(previous => ({ ...previous, [template.financeId]: typeof next === 'function' ? next(previous[template.financeId]) : next }));
         const term = (key,value) => setDraft(previous => ({ ...previous, terms: { ...previous.terms, [key]: value } }));
         return <section key={template.id} className="profile-contracts"><h4>{branchLabel(template.branch)}</h4>
-          <ProfileContractFields preparing draft={draft} setDraft={setDraft} term={term} rateField={(index,key,value) => term('rates',draft.terms.rates.map((row,i) => i === index ? { ...row, [key]: value } : row))} isSchedule={template.branch === 'schedulea'} today={today} fuelBenchmarks={data.view.fuelBenchmarks || []} divisionId={division.id} on={on} onSessionExpired={onSessionExpired} />
+          <ProfileContractFields preparing draft={draft} setDraft={setDraft} term={term} rateField={(index,key,value) => term('rates',draft.terms.rates.map((row,i) => i === index ? { ...row, [key]: value } : row))} isSchedule={template.branch === 'schedulea'} today={today} fuelBenchmarks={data.view.fuelBenchmarks || []} divisionId={division.id} on={on} onSessionExpired={onSessionExpired} routeOptions={data.contractRoutes} onRefreshRoutes={refreshRoutes} />
           <ContractFields fields={template.fields.filter(field=>template.branch!=='schedulea'||(field.key!=='contract_hours_per_week'&&!/^incentives\.\d+\.(number|days|start|end)$/.test(field.key)))} values={values[template.id] || {}} onChange={next => setValues(previous => ({ ...previous, [template.id]: next }))} known={{ 'contract.effectiveDate': on, 'contractor.company': person.company }} />
           <details className="contract-extra"><summary>Preview document</summary><iframe className="contract-pdf" title={`${branchLabel(template.branch)} template`} src={apiUrl(`${base}/templates/${template.id}/pdf`)} /></details>
         </section>;
       })}
-      <button className="contract-primary" disabled={busy || !schedule || !agreement}>{busy ? 'Preparing…' : 'Prepare signing package'}</button>
+      <button className="contract-primary" disabled={busy || !schedule || !agreement || !routesReady}>{busy ? 'Preparing…' : 'Prepare signing package'}</button>
     </fieldset>}
   </form>;
 }

@@ -8,6 +8,9 @@ import './Statements.css';
 import './StatementWorkflow.css';
 
 const labels = { needs_data: 'Needs data', ready: 'Ready for review', reviewed: 'Reviewed', released: 'With provider', approved: 'Approved' };
+const statusLabel = (row, division) => division.code === 'DIV_13' && row.status === 'needs_data' && row.readiness.gaps.length
+  && row.readiness.gaps.every(gap => gap.code === 'tui_attendance' && gap.records?.length && gap.records.every(record => record.issueKind === 'pivit_timing_import'))
+  ? 'Awaiting Pivit refresh' : labels[row.status];
 const memoryKey = divisionId => `compass-finance.vdp-queue.${divisionId}`;
 const remembered = id => { try { return JSON.parse(sessionStorage.getItem(memoryKey(id))) || {}; } catch { return {}; } };
 const approvalLabel = row => row.release?.approval ? row.release.approval.method === 'automatic' ? 'Auto-approved' : 'Provider approved' : row.release?.current ? 'Awaiting provider' : row.release ? 'Earlier version released' : 'Not released';
@@ -102,7 +105,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       {queue?.run?.errors.map((row, index) => <p className="form-error" key={index}>{row.payee?.name ? `${row.payee.name}: ` : ''}{row.message}</p>)}
       {options && !options.cycles.length && <p>No completed cycles are available in this year.</p>}
       {!queue && cycleId && <p role="status">Loading automatic VDPs…</p>}
-      {current ? <><div className="vdp-toolbar"><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: '' }))}>← All VDPs</button><strong>{current.payee.name} · v{current.version}</strong><span className={`vdp-status vdp-status-${current.status}`}>{labels[current.status]}</span>
+      {current ? <><div className="vdp-toolbar"><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: '' }))}>← All VDPs</button><strong>{current.payee.name} · v{current.version}</strong><span className={`vdp-status vdp-status-${current.status}`}>{statusLabel(current, division)}</span>
         {can('statements.review') && !current.review && !showingHistory && <button className="statement-primary" disabled={busy || !current.readiness.ready || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => review(current)}>Mark reviewed</button>}
         {can('statements.release') && pushable(current) && !showingHistory && <button className="statement-primary" disabled={busy || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => push([current])}>Push to provider</button>}
         <button disabled={!document} onClick={() => window.print()}>Print / Save PDF</button></div>
@@ -119,7 +122,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {can('statements.release') && <><button disabled={busy || !eligible.length} onClick={() => setSelected(eligible.map(row => row.id))}>Select all reviewed providers ({eligible.length})</button><button className="statement-primary" disabled={busy || !checked.length || !!queue.run?.running} onClick={() => push(checked)}>Push selected ({checked.length})</button></>}
       </div><div className="vdp-table-scroll"><table className="vdp-queue" aria-label="VDP review queue"><thead><tr>{can('statements.release') && <th>Select</th>}<th>Recipient</th><th>Calculated amount</th><th>Accounting</th><th>Provider approval</th><th>Questions</th><th>Action</th></tr></thead><tbody>{filtered.map(row => <tr key={row.id}>
         {can('statements.release') && <td><input aria-label={`Select ${row.payee.name}`} type="checkbox" disabled={!pushable(row) || busy} checked={selected.includes(row.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, row.id] : previous.filter(id => id !== row.id))} /></td>}
-        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'} · v{row.version}</small></th><td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{labels[row.status]}</span></td><td>{approvalLabel(row)}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
+        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'} · v{row.version}</small></th><td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{statusLabel(row, division)}</span></td><td>{approvalLabel(row)}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
       </tr>)}</tbody></table></div>{!filtered.length && <p>{queue.run?.running ? 'VDPs will appear as they are calculated.' : 'No matching VDPs for this cycle.'}</p>}</>}
     </>}
   </section>;
