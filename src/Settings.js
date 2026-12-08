@@ -5,7 +5,7 @@ import { PasswordForm } from './ChangePassword';
 import SourceSyncSettings from './SourceSyncSettings';
 import './Settings.css';
 
-const sections = [['assets', 'Assets'], ['contracts', 'Contracting'], ['engines', 'Calculation Engine'], ['statements', 'Statements']];
+const sections = [['assets', 'Assets'], ['contracts', 'Contracting'], ['engines', 'Calculation Engine'], ['statements', 'Statements'], ['invoices', 'Invoicing']];
 const starter = { displayName: '', username: '', permissions: sections.map(([key]) => `${key}.view`), divisionIds: null, active: true };
 export default function Settings({ user, onBack, onUserUpdated }) {
   const manageUsers = userCan(user, 'users.manage'), manageSettings = userCan(user, 'settings.manage');
