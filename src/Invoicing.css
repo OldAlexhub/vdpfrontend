@@ -1,4 +1,5 @@
-.invoicing { max-width: 1400px; color: #20312e; }
+.invoicing { max-width: 1400px; min-width:0; color: #20312e; }
+.invoicing .warehouse-table-scroll { position:relative; }
 .invoice-heading,.invoice-toolbar,.invoice-total { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap; }
 .invoice-heading { margin:24px 0 20px; }
 .invoice-heading h2 { margin:0 0 5px;font-size:24px; }
@@ -29,6 +30,9 @@
 .invoice-charge-table th small,.invoice-metrics th small { display:block;font-size:11px;font-weight:400;color:#65736f;margin-top:5px; }
 .invoice-number input { width:125px;max-width:100%; }
 .invoice-number small { display:block;color:#527663;font-size:11px;margin-top:4px; }
+.invoice-number .invoice-partial,.invoice-partial { color:#8a4c24; }
+.invoice-row-source { display:block;max-width:270px;font-size:11px;line-height:1.5;margin-top:6px; }
+.invoice-row-source span { display:block; }
 .invoice-number small button { padding:0;border:0;background:none;color:#527663;font-size:11px;text-decoration:underline; }
 .invoice-charge-table td:last-child { white-space:nowrap;font-variant-numeric:tabular-nums; }
 .invoice-pdcs { display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px; }

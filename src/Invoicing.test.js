@@ -46,7 +46,7 @@ test('refresh preserves manual edits, replaces automatic figures and requires an
   render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
   fireEvent.change(await screen.findByLabelText('Customer complaints'),{target:{value:'0'}});
   fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed/}));
-  fireEvent.click(screen.getByRole('button',{name:'Refresh Pivit figures'}));
+  fireEvent.click(screen.getByRole('button',{name:'Refresh source figures'}));
   await waitFor(()=>expect(screen.getByLabelText('Trips up to 3 miles quantity')).toHaveValue(12));
   expect(screen.getByLabelText('Customer complaints')).toHaveValue(0);
   expect(screen.getByRole('checkbox',{name:/I reviewed/})).not.toBeChecked();
@@ -57,8 +57,8 @@ test('current months identify drafts and partial Pivit figures never become full
   render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
   expect(await screen.findByLabelText('Trips up to 3 miles quantity')).toHaveValue(null);
   expect(screen.getByText(/Month in progress/)).toBeInTheDocument();
-  expect(screen.getByText(/7 trips come from other reports/)).toBeInTheDocument();
-  expect(screen.getByRole('columnheader',{name:'Known Pivit figure',hidden:true})).toBeInTheDocument();
+  expect(screen.getByText(/7 completed trips from other published reports/)).toBeInTheDocument();
+  expect(screen.getByText(/saved version retains its original partial figures/)).toBeInTheDocument();
 });
 test('invoicing appears only for Division 13 and authorized staff, including invoices-only staff',async()=>{
   const props={onBack:jest.fn(),onSessionExpired:jest.fn()};
@@ -71,4 +71,21 @@ test('invoicing appears only for Division 13 and authorized staff, including inv
   expect(screen.queryByRole('button',{name:'Invoicing',exact:true})).not.toBeInTheDocument();
   rerender(<PermissionContext.Provider value={{role:'staff',permissions:[]}}><DivisionWorkspace key="no-access" division={division} {...props}/></PermissionContext.Provider>);
   expect(screen.queryByRole('button',{name:'Invoicing',exact:true})).not.toBeInTheDocument();
+});
+
+test('partial source fields stay visible and imported safety/fare rows refresh without losing corrections',async()=>{
+  const incident={sourceKey:'case',date:'2026-11-02',driver:'Driver',description:'Source description',ruling:'Pending',reference:'SAFE-1'};
+  const fare={sourceKey:'fare',date:'2026-11-02',driver:'Driver',duty:'301',value:1.75,tickets:null,other:null,media:'Monthly pass: 1',complete:false,amountRecords:1,expectedTrips:2};
+  const source={...evidence,incidents:[incident],fares:[fare],fieldCoverage:{shortTrips:{known:8,total:10,unit:'trips',complete:false,basis:'Published operations'}}};
+  global.fetch=jest.fn(async(url,options)=>response(url.endsWith('/refresh')?{evidence:{...source,fares:[{...fare,value:3.5,complete:true}],incidents:[{...incident,ruling:'Non-preventable'},{...incident,sourceKey:'case2',reference:'SAFE-2'}]}}:url.includes('/source?')?{input:{...input,fares:[fare],incidents:[incident]},evidence:source}:catalog));
+  render(<Invoicing division={division} onSessionExpired={jest.fn()}/>);
+  expect(await screen.findByLabelText('Trips up to 3 miles quantity')).toHaveValue(10);
+  expect(screen.getByText('Partial: 8 / 10 trips')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Description 1'),{target:{value:'Reviewed description'}});
+  fireEvent.click(screen.getByRole('button',{name:'Refresh source figures'}));
+  await waitFor(()=>expect(screen.getByLabelText('Value ($) 1')).toHaveValue(3.5));
+  expect(screen.getByLabelText('Description 1')).toHaveValue('Reviewed description');
+  expect(screen.getByLabelText('Ruling 1')).toHaveValue('Non-preventable');
+  expect(screen.getByLabelText('Description 2')).toHaveValue('Source description');
+  expect(screen.getByLabelText('Tickets 1')).toHaveValue(null);
 });

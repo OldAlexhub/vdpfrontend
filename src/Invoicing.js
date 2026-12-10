@@ -8,9 +8,21 @@ const present = value => value !== null && value !== undefined && value !== '';
 const monthLabel = month => new Date(`${month}-01T12:00:00Z`).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
 function invoiceTotal(input,evidence,fields,pdcFields) {
   const rows=fields.map(field=>{const rate=input.rates[field.key],quantity=present(input.quantities[field.key])?input.quantities[field.key]:evidence.quantities[field.key];
-    return {quantity,amount:present(rate)&&present(quantity)?Math.round(Math.round(Number(rate)*100)*Number(quantity)+Number.EPSILON):null};});
+    return {quantity,complete:present(input.quantities[field.key])||evidence.fieldCoverage?.[field.key]?.complete!==false,amount:present(rate)&&present(quantity)?Math.round(Math.round(Number(rate)*100)*Number(quantity)+Number.EPSILON):null};});
   const pdcs=pdcFields.map(field=>present(input.pdcs[field.key])?Math.round(Number(input.pdcs[field.key])*100):null);
-  return {rows,total:rows.every(r=>r.amount!==null)&&pdcs.every(p=>p!==null)?rows.reduce((n,r)=>n+r.amount,0)+pdcs.reduce((n,p)=>n+p,0):null};
+  return {rows,total:rows.every(r=>r.amount!==null&&r.complete)&&pdcs.every(p=>p!==null)?rows.reduce((n,r)=>n+r.amount,0)+pdcs.reduce((n,p)=>n+p,0):null};
+}
+const editableRowFields=['date','driver','plate','duty','tickets','other','value','location','ruling','description'];
+function mergeSourceRows(entered,previous=[],next=[]) {
+  const old=new Map(previous.map(row=>[row.sourceKey,row])),fresh=new Map(next.map(row=>[row.sourceKey,row]));
+  const rows=entered.flatMap(row=>{
+    if(!row.sourceKey||!old.has(row.sourceKey))return [row];
+    const before=old.get(row.sourceKey),after=fresh.get(row.sourceKey);fresh.delete(row.sourceKey);
+    const changed=editableRowFields.filter(key=>String(row[key]??'')!==String(before[key]??''));
+    return after?[{...after,...Object.fromEntries(changed.map(key=>[key,row[key]]))}]:changed.length?[row]:[];
+  });
+  // A user-removed source row stays removed while editing this draft.
+  return [...rows,...[...fresh.values()].filter(row=>!old.has(row.sourceKey))];
 }
 export default function Invoicing({division,onSessionExpired}) {
   const can=usePermissions(),editable=can('invoices.edit');
@@ -40,8 +52,10 @@ export default function Invoicing({division,onSessionExpired}) {
   function update(key,value) {setInput(previous=>({...previous,[key]:value,...(key==='reviewed'?{}:{reviewed:false})}));setDirty(true);setNotice('');}
   function entry(group,key,value) {update(group,{...input[group],[key]:value});}
   async function refresh(edit=false) {
-    setBusy('Refreshing published Pivit figures');setError('');
-    try {const result=await api(`${base}/refresh`,{method:'POST',body:JSON.stringify({month})});setEvidence(result.evidence);setInput(previous=>({...previous,reviewed:false}));setEditing(true);setDirty(true);setNotice(edit?'Editing a new version. Review the current Pivit figures.':'Pivit figures refreshed. Review before saving.');}
+    setBusy('Refreshing published source figures');setError('');
+    try {const result=await api(`${base}/refresh`,{method:'POST',body:JSON.stringify({month})});setInput(previous=>({...previous,
+      fares:mergeSourceRows(previous.fares,evidence.fares,result.evidence.fares),incidents:mergeSourceRows(previous.incidents,evidence.incidents,result.evidence.incidents),
+      faresComplete:false,incidentsComplete:false,reviewed:false}));setEvidence(result.evidence);setEditing(true);setDirty(true);setNotice(edit?'Editing a new version. Review the current source figures.':'Source figures refreshed. Review before saving.');}
     catch(err){fail(err);}finally{setBusy('');}
   }
   async function save() {
@@ -71,12 +85,15 @@ export default function Invoicing({division,onSessionExpired}) {
   function field(label,key,type='text') {return <label key={key}>{label}<input type={type} value={input[key]??''} disabled={locked} onChange={event=>update(key,event.target.value)} /></label>;}
   function numberField(group,key,label,automatic,step='1') {
     const override=present(input[group][key]);
+    const coverage=group==='rates'||group==='pdcs'?null:evidence.fieldCoverage?.[key];
     return <div className="invoice-number"><input aria-label={label} type="number" step={step} min={group==='pdcs'?undefined:'0'} value={override?input[group][key]:automatic??''} disabled={locked} placeholder="Not reported" onChange={event=>entry(group,key,event.target.value)} />
-      {present(automatic)&&<small>{override?<button type="button" disabled={locked} onClick={()=>entry(group,key,'')}>Use Pivit: {automatic.toLocaleString()}</button>:'Pivit'}</small>}</div>;
+      {present(automatic)&&<small>{override?<button type="button" disabled={locked} onClick={()=>entry(group,key,'')}>Use source: {automatic.toLocaleString()}</button>:coverage?.basis||'Published operations'}</small>}
+      {!override&&coverage?.complete===false&&<small className="invoice-partial">Partial: {coverage.known} / {coverage.total} {coverage.unit}</small>}
+      {!override&&evidence.notes?.[key]&&(!present(automatic)||key==='complaints')&&<small>{evidence.notes[key]}</small>}</div>;
   }
   const setRow=(group,index,key,value)=>update(group,input[group].map((row,i)=>i===index?{...row,[key]:value}:row));
   function rowTable(group,columns) {
-    return <><div className="warehouse-table-scroll"><table className="warehouse-table invoice-detail-table"><thead><tr>{columns.map(([key,label])=><th key={key}>{label}</th>)}<th><span className="sr-only">Remove</span></th></tr></thead><tbody>{input[group].map((row,i)=><tr key={i}>{columns.map(([key,label,type])=><td key={key}>{type==='textarea'?<textarea aria-label={`${label} ${i+1}`} disabled={locked} value={row[key]??''} onChange={event=>setRow(group,i,key,event.target.value)} />:<input aria-label={`${label} ${i+1}`} type={type||'text'} min={type==='date'?`${month}-01`:type==='number'?'0':undefined} step={type==='number'?(key==='value'?'0.01':'1'):undefined} disabled={locked} value={row[key]??''} onChange={event=>setRow(group,i,key,event.target.value)} />}</td>)}<td><button type="button" disabled={locked} aria-label={`Remove ${group} row ${i+1}`} onClick={()=>update(group,input[group].filter((_,index)=>index!==i))}>Remove</button></td></tr>)}</tbody></table></div>
+    return <><div className="warehouse-table-scroll"><table className="warehouse-table invoice-detail-table"><thead><tr>{columns.map(([key,label])=><th key={key}>{label}</th>)}<th><span className="sr-only">Remove</span></th></tr></thead><tbody>{input[group].map((row,i)=><tr key={i}>{columns.map(([key,label,type])=><td key={key}>{type==='textarea'?<textarea aria-label={`${label} ${i+1}`} disabled={locked} value={row[key]??''} onChange={event=>setRow(group,i,key,event.target.value)} />:<input aria-label={`${label} ${i+1}`} type={type||'text'} min={type==='date'?`${month}-01`:type==='number'?'0':undefined} step={type==='number'?(key==='value'?'0.01':'1'):undefined} disabled={locked} value={row[key]??''} onChange={event=>setRow(group,i,key,event.target.value)} />}{key==='duty'&&row.sourceKey&&<small className="invoice-row-source">{row.reference||'Pivit fare collections'}{row.media&&<span>{row.media}</span>}{row.complete===false&&<span className="invoice-partial">Amounts: {row.amountRecords} / {row.expectedTrips} trips</span>}</small>}</td>)}<td><button type="button" disabled={locked} aria-label={`Remove ${group} row ${i+1}`} onClick={()=>update(group,input[group].filter((_,index)=>index!==i))}>Remove</button></td></tr>)}</tbody></table></div>
       {!input[group].length&&<p className="invoice-muted">No entries yet.</p>}
       {editing&&<button type="button" disabled={locked||input[group].length>=2000} onClick={()=>update(group,[...input[group],{date:`${month}-01`}])}>Add {group==='fares'?'fare':'incident'} row</button>}
     </>;
@@ -87,16 +104,16 @@ export default function Invoicing({division,onSessionExpired}) {
     {!catalog&&!error&&!busy&&<p role="status">Loading invoicing…</p>}
     {catalog&&!catalog.months.length&&<p>No invoice months are available yet.</p>}
     {input&&evidence&&totals&&<>
-      {month===catalog.currentMonth&&<p className="invoice-notice">Month in progress. Pivit figures run through {evidence.period?.to}. Save drafts now; refresh and review after month-end to export.</p>}
+      {month===catalog.currentMonth&&<p className="invoice-notice">Month in progress. Source figures run through {evidence.period?.to}. Save drafts now; refresh and review after month-end to export.</p>}
       <div className="invoice-toolbar"><div><strong>{editing?'Draft':`Saved version ${saved?.version}`}</strong>{dirty&&<span> · Unsaved changes</span>}{saved&&!editing&&<span> · {saved.ready?'Ready to export':'Needs review'}</span>}</div><div>
         {versions.length>0&&<select aria-label="Saved invoice version" disabled={!!busy||editing} value={saved?.id||versions[0].id} onChange={event=>openVersion(event.target.value)}>{versions.map(row=><option key={row.id} value={row.id}>Version {row.version} · {row.invoiceNumber||'Draft'}</option>)}</select>}
         {editable&&!editing&&<button disabled={!!busy} onClick={()=>refresh(true)}>Edit as new version</button>}
-        {editing&&<><button disabled={!!busy} onClick={()=>refresh()}>Refresh Pivit figures</button><button disabled={!!busy} onClick={save}>Save version</button>{dirty&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Discard edits</button>}</>}
+        {editing&&<><button disabled={!!busy} onClick={()=>refresh()}>Refresh source figures</button><button disabled={!!busy} onClick={save}>Save version</button>{dirty&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Discard edits</button>}</>}
         {editable&&<button className="invoice-primary" disabled={!!busy||editing||!saved?.ready} onClick={download}>Export Excel</button>}
       </div></div>
-      <section className="invoice-source"><div><strong>Pivit figures</strong><span>{evidence.coverage.publishedDays} published days · {evidence.coverage.completedTrips.toLocaleString()} completed trips</span></div><div><span>Mileage: {evidence.coverage.milesKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span><span>Passengers: {evidence.coverage.passengersKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span></div>
-        <details open={evidence.coverage.otherSourceTrips>0}><summary>Source coverage and review</summary><p>Figures use published Pivit records for this month. Mileage bands and reported trip miles use Pivit Google mileage. Confirm the month’s reporting is complete before export. Refresh reads the latest published copy.</p><p>{evidence.coverage.cancelled??'—'} cancelled · {evidence.coverage.noShows??'—'} no-shows · {evidence.coverage.acceptedTimestamps} recorded acceptances. Fault and billable eligibility require review.</p>
-          {evidence.coverage.otherSourceTrips>0&&<><p>{evidence.coverage.otherSourceTrips} trips come from other reports. The Pivit figures below cover only part of this month. Enter combined, reviewed month totals in the invoice fields.</p><div className="invoice-known"><table className="warehouse-table"><thead><tr><th>Known Pivit figure</th><th>Value</th></tr></thead><tbody>{[...catalog.billingFields.map(field=>({...field,value:evidence.pivitFigures?.quantities[field.key]})),...catalog.metricFields.map(field=>({...field,value:evidence.pivitFigures?.metrics[field.key]}))].filter(field=>present(field.value)).map(field=><tr key={field.key}><th scope="row">{field.label}</th><td>{field.value.toLocaleString()}</td></tr>)}</tbody></table></div></>}
+      <section className="invoice-source"><div><strong>Reported operations</strong><span>{evidence.coverage.publishedDays} reported days · {evidence.coverage.completedTrips.toLocaleString()} completed trips</span></div><div><span>Mileage: {evidence.coverage.milesKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span><span>Passengers: {evidence.coverage.passengersKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span></div>
+        <details><summary>Source coverage and review</summary><p>Published operations, fare collections and Compass reports fill the available fields. Partial figures show their coverage; review the month before export.</p><p>{evidence.coverage.cancelled??'—'} cancelled · {evidence.coverage.noShows??'—'} no-shows · {evidence.coverage.acceptedTimestamps} recorded acceptances. Fault and billable eligibility require review.</p>
+          {evidence.coverage.otherSourceTrips>0&&<p>{evidence.coverage.otherSourceTrips} completed trips from other published reports{evidence.fieldCoverage?' are included in the operational totals.':'. This saved version retains its original partial figures.'}</p>}
           {evidence.issues.map((issue,i)=><p key={i}>{issue.date} · {issue.reference||issue.field}: {issue.message}</p>)}
         </details>
       </section>
@@ -110,9 +127,11 @@ export default function Invoicing({division,onSessionExpired}) {
         <div className="invoice-total"><strong>Invoice total</strong><strong>{money(totals.total)}</strong></div>
       </div>
       <details className="invoice-panel" open><summary>Metrics and performance</summary><div className="invoice-metrics"><table className="warehouse-table"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>{catalog.metricFields.map(field=><tr key={field.key}><th scope="row">{field.label}{field.key==='revenueHours'&&<small>Published duty revenue hours; confirm the invoice definition.</small>}</th><td>{numberField('metrics',field.key,field.label,evidence.metrics[field.key],field.type==='count'?'1':'0.01')}</td></tr>)}</tbody></table></div></details>
-      <details className="invoice-panel"><summary>Fare media and tickets ({input.fares.length} rows)</summary><p className="invoice-muted">Pivit trip costs do not establish fare collection. Enter the fare log when available.</p>{rowTable('fares',[['date','Date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['tickets','Tickets','number'],['other','Other media','number'],['value','Value ($)','number']])}
+      <details className="invoice-panel"><summary>Fare media and tickets ({input.fares.length} rows)</summary><p className="invoice-muted">Pivit reports collected amounts and media types per trip. Reported collections are grouped by duty below. The API does not supply ticket quantities; enter those after review.</p>
+        {evidence.coverage.fareExpectedTrips>0&&<p className="invoice-notice">Fare amounts: {evidence.coverage.fareAmountTrips} / {evidence.coverage.fareExpectedTrips} completed trips{evidence.coverage.fareAmountTrips===0?' · Awaiting fare collection in the published import.':''}</p>}
+        {rowTable('fares',[['date','Date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['tickets','Tickets','number'],['other','Other media','number'],['value','Value ($)','number']])}
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.faresComplete} onChange={event=>update('faresComplete',event.target.checked)} />Fare log is complete, including confirmed none if there are no entries.</label></details>
-      <details className="invoice-panel"><summary>Accidents and incidents ({input.incidents.length} rows)</summary>{rowTable('incidents',[['date','Event date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['location','Location'],['ruling','Ruling'],['description','Description','textarea']])}
+      <details className="invoice-panel"><summary>Accidents and incidents ({input.incidents.length} rows)</summary><p className="invoice-muted">Compass safety tickets for this service month, including recorded rulings. Pending rulings remain pending.</p>{rowTable('incidents',[['date','Event date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['location','Location'],['ruling','Ruling'],['description','Description','textarea']])}
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.incidentsComplete} onChange={event=>update('incidentsComplete',event.target.checked)} />Incident log is complete, including confirmed none if there are no entries.</label></details>
       <div className="invoice-panel"><h3>Review and export</h3><div className="invoice-fields"><label>Invoice notes<textarea disabled={locked} maxLength={2000} value={input.notes} onChange={event=>update('notes',event.target.value)} /></label><label>Review note / manual report reference<textarea disabled={locked} maxLength={2000} value={input.reviewNote} onChange={event=>update('reviewNote',event.target.value)} /></label></div>
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.reviewed} onChange={event=>update('reviewed',event.target.checked)} />I reviewed the invoice rates, quantities, PDCs, month coverage and manual figures.</label>
