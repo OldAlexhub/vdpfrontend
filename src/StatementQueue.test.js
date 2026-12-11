@@ -30,6 +30,19 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+test('an open Division 13 queue checks changed warehouse data again after a minute without requesting Pivit recollection',async()=>{
+  let clock=Date.now();jest.spyOn(Date,'now').mockImplementation(()=>clock);
+  render(<StatementQueue division={division}/>);
+  await screen.findByRole('button',{name:'Open VDP'});
+  const runs=()=>global.fetch.mock.calls.filter(([url])=>url.endsWith('statement-runs'));
+  expect(runs()).toHaveLength(1);
+  clock+=61000;fireEvent(window,new Event('focus'));
+  await waitFor(()=>expect(runs()).toHaveLength(2));
+  expect(JSON.parse(runs()[1][1].body)).toEqual({cycleId:cycle.id});
+  fireEvent(window,new Event('focus'));
+  expect(runs()).toHaveLength(2);
+});
+
 test('automatic cycle drafts lead through accounting review to individual provider release without amount editing', async () => {
   render(<StatementQueue division={division} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));

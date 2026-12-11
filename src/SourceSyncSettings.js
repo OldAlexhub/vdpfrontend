@@ -21,7 +21,7 @@ export default function SourceSyncSettings() {
     catch (failure) { setError(failure.message); } finally { setStarting(false); }
   }
   return <section className="settings-card"><h2>Warehouse data sync</h2>
-    <p>Warehouse data is saved in Compass Finance and refreshed every hour. New records are added; existing records get a new version only when their values change. The warehouse remains read-only.</p>
+    <p>Warehouse data is saved in Compass Finance and refreshed every hour. Open Division 13 reporting, invoices and statement queues also check for updates every minute. Invoice saves and statement reviews verify current data. Changed values append new versions; manual corrections and saved document history are retained. The warehouse remains read-only.</p>
     {error && <p role="alert" className="form-error">{error}</p>}
     {!status ? <p role="status">Loading sync status…</p> : !status.available ? <p>Connect the project MongoDB database to enable saved warehouse data.</p> : <>
       <table className="settings-permissions"><tbody>

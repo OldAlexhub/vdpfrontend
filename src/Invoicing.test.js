@@ -23,6 +23,18 @@ test('fills Pivit figures and retains missing inputs instead of treating them as
   expect(screen.getByRole('button',{name:'Export Excel'})).toBeDisabled();
   expect(screen.getByText(/separate from provider Schedule A/)).toBeInTheDocument();
 });
+
+test('published OTP shows its own eligible coverage and does not overwrite the invoice late-trip measure',async()=>{
+  const source={...evidence,performance:{otp:{value:.98,denominator:98,expectedTrips:100,complete:false,estimated:false}},
+    metrics:{...evidence.metrics,lateTrips:12},notes:{lateTrips:'The workbook uses a separate 15-minute threshold.'}};
+  global.fetch=jest.fn(async url=>response(url.includes('/source?')?{input,evidence:source}:{...catalog,metricFields:[...metricFields,{key:'lateTrips',label:'Pickups more than 15 minutes late',type:'count'}]}));
+  render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
+  expect(await screen.findByLabelText('Published OTP')).toHaveTextContent('98.00%');
+  expect(screen.getByText('Partial coverage: 98 / 100 trips')).toBeInTheDocument();
+  expect(screen.getByLabelText('Pickups more than 15 minutes late')).toHaveValue(12);
+  expect(screen.getByText('The workbook uses a separate 15-minute threshold.')).toBeInTheDocument();
+  expect(screen.queryByRole('spinbutton',{name:'Published OTP'})).not.toBeInTheDocument();
+});
 test('saves only entered overrides, pins source and head, and unlocks export for the saved ready version',async()=>{
   let body;
   global.fetch=jest.fn(async(url,options)=>{
@@ -50,6 +62,39 @@ test('refresh preserves manual edits, replaces automatic figures and requires an
   await waitFor(()=>expect(screen.getByLabelText('Trips up to 3 miles quantity')).toHaveValue(12));
   expect(screen.getByLabelText('Customer complaints')).toHaveValue(0);
   expect(screen.getByRole('checkbox',{name:/I reviewed/})).not.toBeChecked();
+});
+
+test('automatic checks update draft evidence, preserve manual corrections and skip unchanged or failed checks',async()=>{
+  let latest={...evidence,refreshComplete:true},sourceReads=0;
+  global.fetch=jest.fn(async url=>{if(url.includes('/source?')){sourceReads++;return response({input,evidence:latest});}return response(catalog);});
+  render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
+  await screen.findByLabelText('Trips up to 3 miles quantity');
+  fireEvent.change(screen.getByLabelText('Customer complaints'),{target:{value:'7'}});
+  fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed/}));
+  fireEvent(window,new Event('focus'));
+  await waitFor(()=>expect(sourceReads).toBe(2));
+  expect(screen.getByRole('checkbox',{name:/I reviewed/})).toBeChecked();
+  latest={...latest,hash:'updated',quantities:{shortTrips:15}};
+  fireEvent(window,new Event('focus'));
+  await waitFor(()=>expect(screen.getByLabelText('Trips up to 3 miles quantity')).toHaveValue(15));
+  expect(screen.getByLabelText('Customer complaints')).toHaveValue(7);
+  expect(screen.getByRole('checkbox',{name:/I reviewed/})).not.toBeChecked();
+  expect(screen.getByText(/Source data changed. Current figures were updated/)).toBeInTheDocument();
+  latest={...latest,hash:'outage',refreshComplete:false,quantities:{}};
+  fireEvent(window,new Event('focus'));
+  await screen.findByText(/Automatic check could not refresh every source/);
+  expect(screen.getByLabelText('Trips up to 3 miles quantity')).toHaveValue(15);
+});
+
+test('automatic checks notify on a changed saved invoice without replacing its immutable figures',async()=>{
+  const saved={id:'old',version:1,input,evidence,ready:true,gaps:[],missingMetrics:[]};
+  global.fetch=jest.fn(async url=>response(url.includes('/source?')?{input,evidence:{...evidence,hash:'new',quantities:{shortTrips:99}}}:url.endsWith('/old')?saved:{...catalog,invoices:[{id:'old',month:input.month,version:1}]}));
+  render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
+  await screen.findByText(/Updated source data is available/);
+  expect(screen.getByLabelText('Trips up to 3 miles quantity')).toHaveValue(10);
+  expect(screen.getByLabelText('Trips up to 3 miles quantity')).toBeDisabled();
+  expect(screen.getByRole('button',{name:'Edit as new version'})).toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([,options])=>options.method==='POST')).toBe(false);
 });
 test('current months identify drafts and partial Pivit figures never become full-month totals',async()=>{
   const partial={...evidence,period:{from:'2026-12-01',to:'2026-12-08'},quantities:{},metrics:{},pivitFigures:{quantities:{shortTrips:10},metrics:{fulfilled:10}},coverage:{...evidence.coverage,otherSourceTrips:7}};

@@ -40,6 +40,7 @@
 .invoice-metrics { max-width:820px; }
 .invoice-metrics table { width:100%; }
 .invoice-metrics td { width:160px; }
+.invoice-metrics td > small { display:block;font-size:11px;margin-top:5px; }
 .invoicing .invoice-metrics th,.invoicing .invoice-metrics td,.invoicing .invoice-known th,.invoicing .invoice-known td { padding:10px; }
 .invoice-known { max-width:700px; }
 .invoice-known table { width:100%; }

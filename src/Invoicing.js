@@ -29,12 +29,14 @@ export default function Invoicing({division,onSessionExpired}) {
   const base=`/staff/divisions/${encodeURIComponent(division.id)}/invoicing`;
   const [catalog,setCatalog]=useState(null),[month,setMonth]=useState(''),[input,setInput]=useState(null),[evidence,setEvidence]=useState(null);
   const [saved,setSaved]=useState(null),[editing,setEditing]=useState(false),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [sourceNotice,setSourceNotice]=useState('');
   const request=useRef(0);
+  const live=useRef();live.current={month,input,evidence,editing,busy,saved};
   const fail=err=>{if(err.status===401)onSessionExpired();else setError(err.message);};
   const versions=(catalog?.invoices||[]).filter(row=>row.month===month).sort((a,b)=>b.version-a.version);
   const latestId=versions[0]?.id||null;
   async function openMonth(chosen,data=catalog) {
-    const token=++request.current;setMonth(chosen);setBusy('Loading invoice');setError('');setNotice('');setInput(null);setSaved(null);setDirty(false);
+    const token=++request.current;setMonth(chosen);setBusy('Loading invoice');setError('');setNotice('');setSourceNotice('');setInput(null);setSaved(null);setDirty(false);
     try {
       const latest=data.invoices.filter(row=>row.month===chosen).sort((a,b)=>b.version-a.version)[0];
       const result=await api(latest?`${base}/${latest.id}`:`${base}/source?month=${chosen}`);
@@ -49,16 +51,48 @@ export default function Invoicing({division,onSessionExpired}) {
     // Each selected division mounts its own workspace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[base]);
+  const loaded=!!input;
+  useEffect(()=>{
+    if(!month||!loaded)return;
+    let stopped=false,inFlight=false;
+    const controller=new AbortController();
+    async function check(){
+      const current=live.current,token=request.current;
+      if(stopped||inFlight||current.busy||document.visibilityState==='hidden')return;
+      inFlight=true;
+      try {
+        const result=await api(`${base}/source?month=${month}`,{signal:controller.signal});
+        if(stopped||token!==request.current||live.current.busy)return;
+        if(result.evidence.refreshComplete===false){setSourceNotice('Automatic check could not refresh every source. Existing figures are retained; the next check will retry.');return;}
+        if(result.evidence.hash===current.evidence.hash){setSourceNotice(previous=>previous.startsWith('Automatic check')?'':previous);return;}
+        if(current.editing||!current.saved){
+          setInput(previous=>({...previous,fares:mergeSourceRows(previous.fares,current.evidence.fares,result.evidence.fares),
+            incidents:mergeSourceRows(previous.incidents,current.evidence.incidents,result.evidence.incidents),faresComplete:false,incidentsComplete:false,reviewed:false}));
+          setEvidence(result.evidence);setDirty(current.editing);
+          setSourceNotice('Source data changed. Current figures were updated; review before saving.');
+        }else setSourceNotice('Updated source data is available. Edit as new version to use it; this saved version retains its reviewed figures.');
+      }catch(err){if(!stopped){if(err.status===401)onSessionExpired();else setSourceNotice('Automatic check could not finish. Existing figures are retained; the next check will retry.');}}
+      finally{inFlight=false;}
+    }
+    if(saved?.id)void check();
+    const timer=setInterval(check,60000);
+    window.addEventListener('focus',check);
+    return()=>{stopped=true;controller.abort();clearInterval(timer);window.removeEventListener('focus',check);};
+  },[base,month,loaded,saved?.id,onSessionExpired]);
   function update(key,value) {setInput(previous=>({...previous,[key]:value,...(key==='reviewed'?{}:{reviewed:false})}));setDirty(true);setNotice('');}
   function entry(group,key,value) {update(group,{...input[group],[key]:value});}
   async function refresh(edit=false) {
+    ++request.current;
     setBusy('Refreshing published source figures');setError('');
-    try {const result=await api(`${base}/refresh`,{method:'POST',body:JSON.stringify({month})});setInput(previous=>({...previous,
+    try {const result=await api(`${base}/refresh`,{method:'POST',body:JSON.stringify({month})});
+      if(result.evidence.refreshComplete===false)throw new Error('Current sources could not all be checked. Existing figures are retained; retry shortly.');
+      setSourceNotice('');setInput(previous=>({...previous,
       fares:mergeSourceRows(previous.fares,evidence.fares,result.evidence.fares),incidents:mergeSourceRows(previous.incidents,evidence.incidents,result.evidence.incidents),
       faresComplete:false,incidentsComplete:false,reviewed:false}));setEvidence(result.evidence);setEditing(true);setDirty(true);setNotice(edit?'Editing a new version. Review the current source figures.':'Source figures refreshed. Review before saving.');}
     catch(err){fail(err);}finally{setBusy('');}
   }
   async function save() {
+    ++request.current;
     setBusy('Saving invoice');setError('');setNotice('');
     try {
       const result=await api(base,{method:'POST',body:JSON.stringify({input,sourceHash:evidence.hash,expectedId:latestId})});
@@ -68,6 +102,7 @@ export default function Invoicing({division,onSessionExpired}) {
     }catch(err){fail(err);}finally{setBusy('');}
   }
   async function openVersion(id) {
+    ++request.current;setSourceNotice('');
     setBusy('Opening saved version');setError('');setNotice('');
     try {const result=await api(`${base}/${id}`);setInput(result.input);setEvidence(result.evidence);setSaved(result);setEditing(false);setDirty(false);}
     catch(err){fail(err);}finally{setBusy('');}
@@ -89,7 +124,7 @@ export default function Invoicing({division,onSessionExpired}) {
     return <div className="invoice-number"><input aria-label={label} type="number" step={step} min={group==='pdcs'?undefined:'0'} value={override?input[group][key]:automatic??''} disabled={locked} placeholder="Not reported" onChange={event=>entry(group,key,event.target.value)} />
       {present(automatic)&&<small>{override?<button type="button" disabled={locked} onClick={()=>entry(group,key,'')}>Use source: {automatic.toLocaleString()}</button>:coverage?.basis||'Published operations'}</small>}
       {!override&&coverage?.complete===false&&<small className="invoice-partial">Partial: {coverage.known} / {coverage.total} {coverage.unit}</small>}
-      {!override&&evidence.notes?.[key]&&(!present(automatic)||key==='complaints')&&<small>{evidence.notes[key]}</small>}</div>;
+      {!override&&evidence.notes?.[key]&&(!present(automatic)||key==='complaints'||key==='lateTrips')&&<small>{evidence.notes[key]}</small>}</div>;
   }
   const setRow=(group,index,key,value)=>update(group,input[group].map((row,i)=>i===index?{...row,[key]:value}:row));
   function rowTable(group,columns) {
@@ -100,6 +135,8 @@ export default function Invoicing({division,onSessionExpired}) {
   }
   return <section className="invoicing" aria-label="Division 13 invoicing">
     <div className="invoice-heading"><div><h2>Invoicing</h2><p>CapMetro overflow service · Division 13</p></div>{catalog?.months.length>0&&<label>Service month<select aria-label="Invoice month" disabled={!!busy||dirty} value={month} onChange={event=>openMonth(event.target.value)}>{catalog.months.map(value=><option value={value} key={value}>{monthLabel(value)}</option>)}</select></label>}</div>
+    <p className="invoice-muted">Checks for source updates every minute while open and when you return to this window. Manual corrections are retained.</p>
+    {sourceNotice&&<p className="invoice-notice" role="status">{sourceNotice}</p>}
     {error&&<p className="form-error" role="alert">{error}{!input&&month&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Try again</button>}</p>}{notice&&<p className="invoice-notice" role="status">{notice}</p>}{busy&&<p role="status">{busy}…</p>}
     {!catalog&&!error&&!busy&&<p role="status">Loading invoicing…</p>}
     {catalog&&!catalog.months.length&&<p>No invoice months are available yet.</p>}
@@ -126,7 +163,10 @@ export default function Invoicing({division,onSessionExpired}) {
         <h4>Operational incentives and PDCs</h4><p className="invoice-muted">Enter reviewed amounts. Use a negative amount for a PDC and zero when none applies.</p><div className="invoice-pdcs">{catalog.pdcFields.map(field=><label key={field.key}>{field.label}{numberField('pdcs',field.key,field.label,null,'0.01')}</label>)}</div>
         <div className="invoice-total"><strong>Invoice total</strong><strong>{money(totals.total)}</strong></div>
       </div>
-      <details className="invoice-panel" open><summary>Metrics and performance</summary><div className="invoice-metrics"><table className="warehouse-table"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>{catalog.metricFields.map(field=><tr key={field.key}><th scope="row">{field.label}{field.key==='revenueHours'&&<small>Published duty revenue hours; confirm the invoice definition.</small>}</th><td>{numberField('metrics',field.key,field.label,evidence.metrics[field.key],field.type==='count'?'1':'0.01')}</td></tr>)}</tbody></table></div></details>
+      <details className="invoice-panel" open><summary>Metrics and performance</summary><div className="invoice-metrics"><table className="warehouse-table"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
+        {evidence.performance?.otp&&<tr><th scope="row">Published OTP<small>Operational pickup performance. The workbook's 15-minute measure is calculated separately.</small></th><td><output aria-label="Published OTP">{evidence.performance.otp.value==null?'Not reported':`${(evidence.performance.otp.value*100).toFixed(2)}%`}</output>
+          <small className={evidence.performance.otp.complete?'':'invoice-partial'}>{evidence.performance.otp.estimated?'Estimated weighting · ':''}{evidence.performance.otp.complete?'Coverage':'Partial coverage'}: {evidence.performance.otp.denominator.toLocaleString()} / {evidence.performance.otp.expectedTrips?.toLocaleString()??'unknown'} trips</small></td></tr>}
+        {catalog.metricFields.map(field=><tr key={field.key}><th scope="row">{field.label}{field.key==='revenueHours'&&<small>Published duty revenue hours; confirm the invoice definition.</small>}</th><td>{numberField('metrics',field.key,field.label,evidence.metrics[field.key],field.type==='count'?'1':'0.01')}</td></tr>)}</tbody></table></div></details>
       <details className="invoice-panel"><summary>Fare media and tickets ({input.fares.length} rows)</summary><p className="invoice-muted">Pivit reports collected amounts and media types per trip. Reported collections are grouped by duty below. The API does not supply ticket quantities; enter those after review.</p>
         {evidence.coverage.fareExpectedTrips>0&&<p className="invoice-notice">Fare amounts: {evidence.coverage.fareAmountTrips} / {evidence.coverage.fareExpectedTrips} completed trips{evidence.coverage.fareAmountTrips===0?' · Awaiting fare collection in the published import.':''}</p>}
         {rowTable('fares',[['date','Date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['tickets','Tickets','number'],['other','Other media','number'],['value','Value ($)','number']])}
