@@ -116,6 +116,7 @@ function OperatorAdjustments({ path, revision, onSessionExpired, uber = false, f
     return <div className="operator-adjustments">
       <div className="adjustment-intro"><div><h3>Credits, deductions & tolls</h3></div></div>
       {!data.identityLinked && <p className="directory-notice">No unambiguous Orion operator link was found for this division.{uber && ' Uber refunds are matched separately by driver UUID.'}</p>}
+      {data.sourceNotices?.map(notice => <p className="directory-notice" key={notice}>{notice}</p>)}
       {reviewCount > (data.reviewRecords?.length || 0) && <p className="directory-notice">{reviewCount - (data.reviewRecords?.length || 0)} related source records need an operator, division or duplicate-record review and are excluded from these totals.</p>}
       {data.review.amounts > 0 && <p className="directory-notice">{data.review.amounts} amounts could not be read. They remain in the ledger as “Not reported” and are excluded from totals.</p>}
       {data.review.periods > 0 && <p className="directory-notice">{data.review.periods} Uber refund totals span dates outside this selection. Include their full report period to see those amounts; totals are never split or prorated.</p>}
