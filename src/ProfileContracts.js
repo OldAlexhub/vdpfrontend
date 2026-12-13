@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import EngineVersions from './EngineVersions';
+import ContractHoursAmendments from './ContractHoursAmendments';
 import './CalculationEngine.css';
 import './ProfileContracts.css';
 import { usePermissions } from './Permissions';
@@ -35,6 +36,7 @@ function ProfileContractEditor({ division, kind, id, ownerKey = '', onSessionExp
     <div className="profile-contract-heading"><h3>Schedule A & service agreement</h3><ContractBadge status={data?.status} /></div>
     {error ? <p className="form-error" role="alert">{error} <button onClick={() => setRevision((value) => value + 1)}>Try again</button></p> : !data ? <p role="status">Loading contract settings…</p> : data.group ? <p>This Big Star division record groups independent operators. Enter each operator’s Schedule A and service agreement on their profile. Each receives an individual statement.</p> : !data.owner ? <p>A provider assignment is needed before entering contract terms.</p> : <>
       <p className="profile-contract-owner">{data.owner.type === 'operator' ? `Individual contract and statement for ${data.owner.name}.` : `Provider contract: ${data.owner.name}. Operators use these terms.`}</p>
+      {data.hoursAmendments && <ContractHoursAmendments key={`${data.owner.key}:${revision}:${view.on}`} divisionId={division.id} providerId={data.owner.id} value={data.hoursAmendments} on={view.on} onSaved={saved} onSessionExpired={onSessionExpired} />}
       {data.status?.code === 'not_required' && <p>No operations yet. Contract fields can be prepared in advance.</p>}
       {data.owners.length > 1 && <label>Contract owner<select value={data.owner.key} onChange={(event) => { setOwner(event.target.value); setScheduleId(''); }}>
         {data.owners.map((row) => <option key={row.key} value={row.key}>{row.name} · {row.type === 'operator' ? 'Individual operations' : 'Provider terms'}</option>)}</select></label>}

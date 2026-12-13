@@ -7,7 +7,7 @@ import StatementQuestions from './StatementQuestions';
 import './Statements.css';
 import './StatementWorkflow.css';
 
-const labels = { needs_data: 'Needs data', ready: 'Ready for review', reviewed: 'Reviewed', released: 'With provider', approved: 'Approved' };
+const labels = { needs_refresh: 'Hours amended', needs_data: 'Needs data', ready: 'Ready for review', reviewed: 'Reviewed', released: 'With provider', approved: 'Approved' };
 const statusLabel = (row, division) => division.code === 'DIV_13' && row.status === 'needs_data' && row.readiness.gaps.length
   && row.readiness.gaps.every(gap => gap.code === 'tui_attendance' && gap.records?.length && gap.records.every(record => record.issueKind === 'pivit_timing_import'))
   ? 'Awaiting Pivit refresh' : labels[row.status];
@@ -152,6 +152,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {can('statements.release') && pushable(current) && !showingHistory && <button className="statement-primary" disabled={busy || syncing || !!queue?.run?.running || document?.id !== current.id || !!documentError} onClick={() => push([current])}>Push to provider</button>}
         <button disabled={!document} onClick={() => window.print()}>Print / Save PDF</button></div>
         {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator - Internal statement</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
+        {current.hoursChanged && <p role="status">Contracted hours changed. Sync this VDP to create an updated draft; this saved version is unchanged.</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
         {current.release && <p className="vdp-subtle">{approvalLabel(current)}{current.release.approval ? ` · ${new Date(current.release.approval.at).toLocaleString()}` : ''}</p>}
         <details className="vdp-history"><summary>Saved versions ({history.length})</summary><div className="vdp-toolbar">{history.map(row => <button key={row.id} aria-pressed={(historyId || current.id) === row.id} onClick={() => setHistoryId(row.id)}>v{row.version} · {new Date(row.createdAt).toLocaleString()}{row.id === current.id ? ' · Current' : ''}</button>)}</div></details>

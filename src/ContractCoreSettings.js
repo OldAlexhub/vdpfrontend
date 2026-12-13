@@ -18,7 +18,7 @@ export default function ContractCoreSettings({ value, onChange, orionTarget = fa
   const field = (index, key, next) => onChange({ ...value, routes: value.routes.map((row, i) => i === index ? { ...row, [key]: next } : row) });
   return <section className="tui-settings" aria-label="Contracted core hours">
     <h5>Contracted core hours & route windows</h5>
-    {orionTarget && <p>Provider statements use Orion’s weekly contracted hours. Changes apply from the following Monday. The Schedule A hours below remain an agreement reference.</p>}
+    {orionTarget && <p>Provider statements use Orion’s weekly contracted hours unless an hours amendment applies. Changes apply from the following Monday for Orion, or the effective Monday recorded on the amendment. The Schedule A hours below remain an agreement reference.</p>}
     <ContractTable label="Contracted hours fields">
       <ContractRow label={orionTarget ? 'Schedule A hours (reference)' : 'Weekly core hours'}><input aria-label={orionTarget ? 'Schedule A weekly hours reference' : 'Contracted weekly core hours'} type="number" min="0" max="100000" step="0.01" placeholder="From Schedule A" value={value.weeklyHours} onChange={event => onChange({ ...value, weeklyHours: event.target.value })} /></ContractRow>
       <ContractRow label="Contract timezone"><input aria-label="Contract timezone" placeholder="e.g. America/Chicago" value={value.timezone} onChange={event => onChange({ ...value, timezone: event.target.value })} /></ContractRow>

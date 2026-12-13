@@ -32,7 +32,7 @@ export default function StatementDocument({ statement, showReview = true, showGa
   const ready = released || calculation?.status === 'ready';
   const hasTui = !!calculation?.tui;
   const operationsSchedule = weekly.some(week => week.commitment?.source === 'operations');
-  const contractCore = weekly.some(week => ['contract', 'orion'].includes(week.commitment?.source));
+  const contractCore = weekly.some(week => ['contract', 'orion', 'contract_amendment'].includes(week.commitment?.source));
   return <article className="statement-document" aria-label={`Statement for ${provider.name}`}>
     {statement.legacyGroupedPayee && <p className="statement-notice">Historical grouped draft. New statements for this Big Star division group are prepared individually for each operator.</p>}
     <header className="statement-masthead"><div><div className="statement-eyebrow">COMPASS FINANCE / {division.code.replaceAll('_', ' ')}</div><h2>Vendor payment statement</h2><h3>{provider.name}</h3>{statement.payee?.type === 'operator' && <p>Independent operator statement</p>}</div><span className="statement-draft">{released ? 'Released VDP' : 'Draft'}{statement.version ? ` · v${statement.version}` : ''}</span></header>
