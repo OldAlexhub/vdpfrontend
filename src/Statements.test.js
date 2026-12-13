@@ -21,7 +21,7 @@ test('dated operations schedule shows verified hours and a compact duty breakdow
       { key: 'duty', date: cycle.startDate, route: '101', operatorName: 'Alex Operator', startTime: '08:00', endTime: '16:00', hours: 8, source: 'Published operations schedule' },
     ] } }] };
   render(<StatementDocument statement={statement} />);
-  expect(screen.getAllByRole('columnheader', { name: 'Scheduled revenue hours' }).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole('columnheader', { name: 'Scheduled system utilization hours' }).length).toBeGreaterThan(0);
   expect(screen.getByText('100%', { exact: true })).toBeInTheDocument();
   expect(screen.queryByText('100%*', { exact: true })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Scheduled hours' })).toBeInTheDocument();

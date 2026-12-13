@@ -1,5 +1,5 @@
 // Export only the selected snapshot. Never fetch newer data or combine payees.
-const clean = value => String(value ?? '').replace(/\battendance\b/gi, 'service hours');
+import { reportText as clean } from './reportText';
 const present = value => value !== null && value !== undefined && value !== '';
 const numeric = value => Number.isFinite(value) ? value : null;
 const clock = value => /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value || '');

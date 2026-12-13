@@ -11,6 +11,23 @@ const response = (body, status = 200) => ({ ok: status < 400, status, json: asyn
 beforeEach(() => { global.fetch = jest.fn(async (url, options) => response(options.method === 'POST' ? { effectiveFrom: '2026-12-04' } : fixture)); });
 afterEach(() => jest.restoreAllMocks());
 
+test('provider Schedule A hours remain an agreement reference while Orion controls weekly statement targets', async () => {
+  const provider = { ...owner, id: 'provider', key: 'provider:provider', type: 'provider' };
+  const contractCore = { weeklyHours: 57.5, timezone: 'America/Chicago', routes: [{ route: '308', days: ['MON'], start: '06:00', end: '18:00' }] };
+  const tuiSchedule = { ...schedule, tuiMode: 'tui', contractCore, tui: { enabled: true, method: 'review', tiers: [] } };
+  global.fetch = jest.fn(async (url, options) => response(options.method === 'POST' ? { effectiveFrom: '2026-12-04' }
+    : { ...fixture, owner: provider, owners: [provider], view: { ...fixture.view, operatorId: null, providerId: provider.id, schedules: [tuiSchedule] } }));
+  render(<ProfileContracts division={division} kind="providers" id={provider.id} onSessionExpired={jest.fn()} />);
+  expect(await screen.findByLabelText('Schedule A weekly hours reference')).toHaveValue(57.5);
+  expect(screen.getByText(/Changes apply from the following Monday/)).toBeInTheDocument();
+  expect(screen.queryByLabelText('Contracted weekly core hours')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Change note'), { target: { value: 'Keep entered agreement reference' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save provider version' }));
+  await waitFor(() => expect(global.fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(true));
+  const body = JSON.parse(global.fetch.mock.calls.find(([, options]) => options.method === 'POST')[1].body);
+  expect(body.terms.contractCore).toEqual(contractCore);
+});
+
 test('Division 13 tier table toggles TUI without changing rates, tiers, agreement or typed owner', async () => {
   const tui = { enabled: true, method: 'distance_bands', tiers: [{ minPercent: 90, baseCents: 1820, middleCents: 2244, mileCents: 195 }, { minPercent: 98, baseCents: 1950, middleCents: 2409, mileCents: 200 }] };
   const contractCore = { weeklyHours: 57.5, timezone: 'America/Chicago', routes: [{ route: '308', days: ['MON', 'TUE', 'WED', 'THU', 'FRI'], start: '06:00', end: '18:00' }] };

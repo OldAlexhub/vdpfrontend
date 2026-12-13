@@ -7,7 +7,7 @@ import EngineVersions from './EngineVersions';
 import './CalculationEngine.css';
 
 const modeLabel = (mode) => mode === 'tui' ? 'TUI' : 'Non-TUI';
-const methods = { hour: 'Per revenue hour', trip: 'Per completed trip', distance: 'Trip mileage bands', 'online hour': 'Uber online-hour estimate', review: 'Needs configuration' };
+const methods = { hour: 'Per system utilization hour', trip: 'Per completed trip', distance: 'Trip mileage bands', 'online hour': 'Uber online-hour estimate', review: 'Needs configuration' };
 
 export default function CalculationEngine({ division, view, onViewChange, onSessionExpired, onContracting, initialDocumentId = null }) {
   const can = usePermissions();
