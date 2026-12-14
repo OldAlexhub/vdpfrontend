@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import { Brand, Icon } from './ui';
-import { api } from './api';
+import { api, confirmSession } from './api';
 import StaffPortal from './StaffPortal';
 import ContractSigning from './ContractSigning';
 import ChangePassword from './ChangePassword';
 import ProviderPortal from './ProviderPortal';
 
-function Login({ onLogin, initialError }) {
-  const [role, setRole] = useState('staff');
+function Login({ onLogin, initialError, initialRole = 'staff' }) {
+  const [role, setRole] = useState(initialRole);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -29,8 +29,9 @@ function Login({ onLogin, initialError }) {
     setSubmitting(true);
     try {
       const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password, role }) });
-      onLogin(result.user);
+      onLogin(await confirmSession(result.user));
     } catch (failure) {
+      setPassword('');
       setError(failure.message);
     } finally {
       setSubmitting(false);
@@ -89,7 +90,11 @@ function FinanceApp() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [connectionError, setConnectionError] = useState('');
-  const expireSession = useCallback(() => { setUser(null); setConnectionError('Your session has ended. Please sign in again.'); }, []);
+  const [signInRole, setSignInRole] = useState('staff');
+  const expireSession = useCallback((message) => {
+    setSignInRole(user?.role || 'staff'); setUser(null);
+    setConnectionError(typeof message === 'string' ? message : 'Your session has ended. Please sign in again.');
+  }, [user?.role]);
 
   useEffect(() => {
     let active = true;
@@ -110,10 +115,10 @@ function FinanceApp() {
   }
 
   if (loading) return <main className="loading-screen"><Brand /><p role="status">Opening your workspace…</p></main>;
-  if (user?.mustChangePassword) return <ChangePassword user={user} onSaved={setUser} onLogout={logout} />;
+  if (user?.mustChangePassword) return <ChangePassword user={user} onSaved={setUser} onLogout={logout} onSessionExpired={expireSession} />;
   if (user?.role === 'staff') return <StaffPortal user={user} onLogout={logout} onSessionExpired={expireSession} onUserUpdated={setUser} />;
   if (user?.role === 'provider') return <ProviderPortal user={user} onLogout={logout} onSessionExpired={expireSession} onUserUpdated={setUser} />;
-  return <Login initialError={connectionError} onLogin={(nextUser) => { setConnectionError(''); setUser(nextUser); }} />;
+  return <Login initialRole={signInRole} initialError={connectionError} onLogin={(nextUser) => { setConnectionError(''); setUser(nextUser); }} />;
 }
 
 export default function App() {

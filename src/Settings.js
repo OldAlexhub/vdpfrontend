@@ -7,7 +7,7 @@ import './Settings.css';
 
 const sections = [['assets', 'Assets'], ['contracts', 'Contracting'], ['engines', 'Calculation Engine'], ['statements', 'Statements'], ['invoices', 'Invoicing']];
 const starter = { displayName: '', username: '', permissions: sections.map(([key]) => `${key}.view`), divisionIds: null, active: true };
-export default function Settings({ user, onBack, onUserUpdated }) {
+export default function Settings({ user, onBack, onUserUpdated, onSessionExpired }) {
   const manageUsers = userCan(user, 'users.manage'), manageSettings = userCan(user, 'settings.manage');
   const [tab, setTab] = useState(manageUsers ? 'users' : manageSettings ? 'video' : 'password');
   const [accounts, setAccounts] = useState(null), [settings, setSettings] = useState(null), [draft, setDraft] = useState(null);
@@ -27,7 +27,7 @@ export default function Settings({ user, onBack, onUserUpdated }) {
     <div className="settings-tabs" role="group" aria-label="Settings sections">{manageUsers && <button disabled={busy} aria-pressed={tab === 'users'} onClick={() => { setTab('users'); setDraft(null); }}>Users</button>}{manageSettings && <><button disabled={busy} aria-pressed={tab === 'video'} onClick={() => setTab('video')}>Signing video</button><button disabled={busy} aria-pressed={tab === 'sync'} onClick={() => setTab('sync')}>Data sync</button></>}<button disabled={busy} aria-pressed={tab === 'password'} onClick={() => setTab('password')}>My password</button></div>
     {tab === 'sync' && <SourceSyncSettings />}
     {error && <p role="alert" className="form-error">{error}</p>}{notice && <p role="status" className="settings-notice">{notice}</p>}
-    {tab === 'password' && <div className="settings-card"><h2>Change my password</h2><PasswordForm user={user} onSaved={onUserUpdated} /></div>}
+    {tab === 'password' && <div className="settings-card"><h2>Change my password</h2><PasswordForm user={user} onSaved={onUserUpdated} onSessionExpired={onSessionExpired} /></div>}
     {tab === 'video' && (settings ? <form className="settings-card settings-form" aria-label="Signing video settings" onSubmit={(event) => { event.preventDefault(); perform(() => api('/staff/settings', { method: 'PUT', body: JSON.stringify({ expectedVersion: settings.version, introVideo: settings.introVideo }) }), 'Video settings saved. New signing sessions use these settings immediately.'); }}><h2>Introduction video</h2><fieldset disabled={busy}>
       <label className="settings-check"><input type="checkbox" checked={settings.introVideo.enabled} onChange={(e) => setSettings({ ...settings, introVideo: { ...settings.introVideo, enabled: e.target.checked } })} />Show video before signing</label>
       <label>YouTube video URL<input type="url" required={settings.introVideo.enabled} value={settings.introVideo.url} onChange={(e) => setSettings({ ...settings, introVideo: { ...settings.introVideo, url: e.target.value } })} /></label>

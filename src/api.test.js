@@ -30,3 +30,9 @@ test('local development retains the existing same-origin proxy', async () => {
   expect(global.fetch).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({ credentials: 'same-origin' }));
   expect(apiUrl('/staff/pay-cycles/source')).toBe('/api/staff/pay-cycles/source');
 });
+
+test.each([null, { id: 'another-account', role: 'provider' }, { id: 'expected', role: 'staff' }])('session confirmation rejects missing or different identities: %j', async user => {
+  const { confirmSession } = require('./api');
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ user }) });
+  await expect(confirmSession({ id: 'expected', role: 'provider' })).rejects.toMatchObject({ status: 401 });
+});

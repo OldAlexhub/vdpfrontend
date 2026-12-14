@@ -2,6 +2,19 @@ const configuredUrl = (process.env.REACT_APP_API_URL?.trim() || process.env.REAC
 const configuredBase = configuredUrl && (configuredUrl.endsWith('/api') ? configuredUrl : `${configuredUrl}/api`);
 export const apiUrl = path => `${configuredBase || '/api'}${path}`;
 export const apiCredentials = configuredBase ? 'include' : 'same-origin';
+
+// A login response alone does not prove the browser retained the session.
+// Check the next authenticated request before showing any account workspace.
+export async function confirmSession(expectedUser) {
+  const result = await api('/auth/session');
+  if (!expectedUser?.id || result.user?.id !== expectedUser.id || result.user?.role !== expectedUser.role) {
+    const error = new Error('We could not keep you signed in. Please sign in again. If this repeats, check that cookies are allowed for Compass Finance.');
+    error.status = 401;
+    throw error;
+  }
+  return result.user;
+}
+
 export async function api(path, options = {}) {
   let response;
   try {

@@ -82,7 +82,7 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
     </header>
       <main className={'division-main' + (selectedDivision ? ' division-main-workspace' : '')}>
         {logoutError && <div className="form-error" role="alert">{logoutError}</div>}
-        {showSettings ? <Settings user={user} onBack={() => setShowSettings(false)} onUserUpdated={onUserUpdated} /> : selectedDivision ? <DivisionWorkspace key={selectedDivision.id} division={selectedDivision} onBack={backToDivisions} onSessionExpired={onSessionExpired} /> : <>
+        {showSettings ? <Settings user={user} onBack={() => setShowSettings(false)} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /> : selectedDivision ? <DivisionWorkspace key={selectedDivision.id} division={selectedDivision} onBack={backToDivisions} onSessionExpired={onSessionExpired} /> : <>
           <section className="division-hero" aria-labelledby="division-title">
             <span className="landing-compass-icon" aria-hidden="true"><Icon name="divisions" width="24" height="24" /></span>
             <span className="division-eyebrow">WELCOME BACK, {firstName.toUpperCase()}</span>

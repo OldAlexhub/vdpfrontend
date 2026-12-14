@@ -6,7 +6,7 @@ import Contracting from './Contracting';
 import { PermissionContext } from './Permissions';
 import App from './App';
 
-const response = (value) => ({ ok: true, status: 200, json: async () => value });
+const response = (value, status = 200) => ({ ok: status < 400, status, json: async () => value });
 const admin = { id: 'admin', role: 'staff', username: 'admin', displayName: 'Administrator', permissions: ['users.manage', 'settings.manage'] };
 afterEach(() => jest.restoreAllMocks());
 
@@ -114,7 +114,11 @@ test('switching divisions clears the previous Orion username while the selected 
 
 test('first-login password change prevents provider workspace reads until the password is replaced', async () => {
   const provider = { id: 'provider-user', role: 'provider', displayName: 'First Transit', username: '1032', permissions: [], mustChangePassword: true };
-  global.fetch = jest.fn(async (url, options) => response(url === '/api/auth/session' ? { user: provider } : url === '/api/auth/change-password' ? { user: { ...provider, mustChangePassword: false } } : { profiles: [] }));
+  let current = provider;
+  global.fetch = jest.fn(async url => {
+    if (url === '/api/auth/change-password') current = { ...provider, mustChangePassword: false };
+    return response(url.startsWith('/api/auth/') ? { user: current } : { profiles: [] });
+  });
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument();
   expect(global.fetch.mock.calls.some(([url]) => url === '/api/provider/profile')).toBe(false);
@@ -124,4 +128,26 @@ test('first-login password change prevents provider workspace reads until the pa
   expect(await screen.findByRole('heading', { name: 'Welcome, First Transit' })).toBeInTheDocument();
   await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url === '/api/provider/profile')).toBe(true));
   expect(screen.queryByText('Staff & provider access')).not.toBeInTheDocument();
+});
+
+test.each([false, true])('a missing session returns to provider sign-in and states whether the password was saved: %s', async saved => {
+  const provider = { id: 'provider-user', role: 'provider', displayName: 'First Transit', username: '1032', mustChangePassword: true };
+  let changing = false;
+  global.fetch = jest.fn(async url => {
+    if (url === '/api/auth/change-password') {
+      changing = true;
+      return saved ? response({ user: { ...provider, mustChangePassword: false } }) : response({ message: 'Please sign in.' }, 401);
+    }
+    return response({ user: changing ? null : provider });
+  });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Choose your password' });
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-private-password' } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'new-private-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  expect(await screen.findByRole('form', { name: 'Provider sign in' })).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(saved ? 'Your password was changed. Please sign in using your new password.' : 'Your session has ended. Your password was not changed.');
+  expect(screen.getByLabelText('Password')).toHaveValue('');
+  expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([url]) => url === '/api/provider/profile')).toBe(false);
 });

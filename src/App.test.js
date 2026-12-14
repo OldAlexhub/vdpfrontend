@@ -24,6 +24,7 @@ test('staff sign-in sends the chosen role and sign-out returns to the login page
   fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'teststaff' } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'test-password' } });
   global.fetch.mockResolvedValueOnce(jsonResponse({ user: staff }));
+  global.fetch.mockResolvedValueOnce(jsonResponse({ user: staff }));
   fireEvent.click(screen.getByRole('button', { name: 'Sign in to staff portal' }));
   expect(await screen.findByRole('heading', { name: 'Choose your division.' })).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({
@@ -33,6 +34,25 @@ test('staff sign-in sends the chosen role and sign-out returns to the login page
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(await screen.findByRole('form', { name: 'Staff sign in' })).toBeInTheDocument();
   expect(global.fetch).toHaveBeenLastCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }));
+});
+
+test('provider login checks the saved session before opening the mandatory password form', async () => {
+  const provider = { id: 'provider-user', username: '1032', displayName: 'Fixture Transit', role: 'provider', mustChangePassword: true };
+  render(<App />);
+  fireEvent.click(await screen.findByRole('radio', { name: /Provider/ }));
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: '1032' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'temporary-fixture-password' } });
+  global.fetch.mockResolvedValueOnce(jsonResponse({ user: provider })).mockResolvedValueOnce(jsonResponse({ user: null }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in to provider portal' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('We could not keep you signed in');
+  expect(screen.getByRole('form', { name: 'Provider sign in' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Password')).toHaveValue('');
+  expect(screen.queryByRole('heading', { name: 'Choose your password' })).not.toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([url]) => url === '/api/provider/profile')).toBe(false);
+  global.fetch.mockResolvedValueOnce(jsonResponse({ user: provider })).mockResolvedValueOnce(jsonResponse({ user: provider }));
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'temporary-fixture-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in to provider portal' }));
+  expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument();
 });
 
 test('an existing session restores the staff workspace', async () => {

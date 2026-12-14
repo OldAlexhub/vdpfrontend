@@ -31,7 +31,7 @@ export default function ContractHoursAmendments({ divisionId, providerId, value,
       <fieldset disabled={busy}><div className="contract-hours-fields">
         <label>Weekly hours<input type="number" min="0" max="100000" step="0.01" required value={hours} onChange={event => setHours(event.target.value)} /></label>
         <label>Effective Monday<input type="date" min="2026-01-01" max="2100-12-31" required value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
-        <label className="contract-hours-reason">Reason / reference<input maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} placeholder="For example: run-cut change confirmed by Larry" /></label>
+        <label className="contract-hours-reason">Reason / reference<input maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} placeholder="For example: confirmed run-cut change" /></label>
       </div>
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="engine-edit-actions"><button type="submit" className="engine-save">{busy ? 'Saving…' : 'Save hours amendment'}</button><button type="button" onClick={() => { setEditing(false); setError(''); }}>Cancel</button></div></fieldset>
