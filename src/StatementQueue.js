@@ -27,8 +27,6 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const [filter, setFilter] = useState('all'), [search, setSearch] = useState('');
   const [history, setHistory] = useState([]), [historyId, setHistoryId] = useState('');
   const [syncRequest, setSyncRequest] = useState(null);
-  const automaticCycle = useRef('');
-  const lastSourceCheck = useRef({ key:'',at:0 });
   const canGenerate = can('statements.edit') || can('statements.review');
   const { cycleId = '', year = '', payeeKey = '' } = selection;
   const activeCycle = useRef(''); activeCycle.current = `${base}:${cycleId}`;
@@ -51,29 +49,12 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       if (disposed || inFlight) return;
       inFlight = true;
       try {
-        const key=`${base}:${cycleId}`;
-        if(division.code==='DIV_13'&&canGenerate&&window.document.visibilityState!=='hidden'&&(lastSourceCheck.current.key!==key||Date.now()-lastSourceCheck.current.at>=60000)){
-          lastSourceCheck.current={key,at:Date.now()};
-          await api(base+'/statement-runs',{method:'POST',body:JSON.stringify({cycleId}),signal:controller.signal});
-        }
         const data = await api(`${base}/statement-queue?${new URLSearchParams({ cycleId })}`, { signal: controller.signal });
         if (!disposed) { setQueue(data); setError(''); timer = setTimeout(load, data.run?.running ? 1500 : 60000); }
       } catch (failure) { if (!disposed) { if (failure.status === 401) requestError.current?.(); else { setError(failure.message); timer = setTimeout(load, 10000); } } }
       finally { inFlight = false; }
     }
-    async function start() {
-      try {
-        const key = `${base}:${cycleId}`;
-        if (canGenerate && automaticCycle.current !== key) {
-          automaticCycle.current = key;
-          lastSourceCheck.current={key,at:Date.now()};
-          await api(base + '/statement-runs', { method: 'POST', body: JSON.stringify({ cycleId }), signal: controller.signal });
-        }
-      }
-      catch (failure) { if (!disposed && failure.name !== 'AbortError') setError(failure.message); }
-      if (!disposed) load();
-    }
-    start();
+    void load();
     const onFocus = () => { if (window.document.visibilityState !== 'hidden') { clearTimeout(timer); load(); } };
     window.addEventListener('focus', onFocus);
     return () => { disposed = true; clearTimeout(timer); controller.abort(); window.removeEventListener('focus', onFocus); };
@@ -117,7 +98,6 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const review = row => perform(() => api(base + '/statement-reviews', { method: 'POST', body: JSON.stringify({ statementId: row.id, contentHash: row.contentHash }) }), 'Accounting review saved for this exact version.');
   const push = entries => perform(() => api(base + '/statement-releases', { method: 'POST', body: JSON.stringify({ entries: entries.map(row => ({ statementId: row.id, reviewId: row.review.id })) }) }), `${entries.length} VDP${entries.length === 1 ? '' : 's'} pushed to provider portals.`);
   async function refreshSource(cycle = cycleId, statementId) {
-    lastSourceCheck.current={key:`${base}:${cycle}`,at:Date.now()};
     setTab('vdps'); setSelection(previous => ({ ...previous, cycleId: cycle, year: previous.cycleId === cycle ? previous.year : cycle.slice(4, 8) }));
     setBusy(true); setError(''); setNotice('');
     try {

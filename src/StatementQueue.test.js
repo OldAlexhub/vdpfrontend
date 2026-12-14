@@ -30,24 +30,25 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test('an open Division 13 queue checks changed warehouse data again after a minute without requesting Pivit recollection',async()=>{
+test('opening and polling a Division 13 queue only reads saved results',async()=>{
   let clock=Date.now();jest.spyOn(Date,'now').mockImplementation(()=>clock);
   render(<StatementQueue division={division}/>);
   await screen.findByRole('button',{name:'Open VDP'});
   const runs=()=>global.fetch.mock.calls.filter(([url])=>url.endsWith('statement-runs'));
-  expect(runs()).toHaveLength(1);
+  expect(runs()).toHaveLength(0);
+  const before=global.fetch.mock.calls.filter(([url])=>url.includes('statement-queue')).length;
   clock+=61000;fireEvent(window,new Event('focus'));
-  await waitFor(()=>expect(runs()).toHaveLength(2));
-  expect(JSON.parse(runs()[1][1].body)).toEqual({cycleId:cycle.id});
+  await waitFor(()=>expect(global.fetch.mock.calls.filter(([url])=>url.includes('statement-queue')).length).toBeGreaterThan(before));
+  expect(runs()).toHaveLength(0);
   fireEvent(window,new Event('focus'));
-  expect(runs()).toHaveLength(2);
+  expect(runs()).toHaveLength(0);
 });
 
 test('automatic cycle drafts lead through accounting review to individual provider release without amount editing', async () => {
   render(<StatementQueue division={division} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));
   await screen.findByRole('article', { name: 'Statement for Example Transit' });
-  expect(global.fetch.mock.calls.some(([url, options]) => url.endsWith('statement-runs') && options.method === 'POST')).toBe(true);
+  expect(global.fetch.mock.calls.some(([url, options]) => url.endsWith('statement-runs') && options.method === 'POST')).toBe(false);
   expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Mark reviewed' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Push to provider' }));
@@ -117,8 +118,8 @@ test.each(['changed', 'unchanged', 'failed'])('Sync now preserves the open VDP a
   expect(screen.getByRole('article', { name: 'Statement for Example Transit' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Mark reviewed' })).toBeDisabled();
   const posts = global.fetch.mock.calls.filter(([url]) => url.endsWith('statement-runs'));
-  expect(posts).toHaveLength(2);
-  expect(JSON.parse(posts[1][1].body)).toEqual({ cycleId: cycle.id, refresh: true, statementId: 'draft' });
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(posts[0][1].body)).toEqual({ cycleId: cycle.id, refresh: true, statementId: 'draft' });
   run = { ...run, running: false, completedAt: '2026-12-07T19:30:00Z', processed: 1,
     changed: outcome === 'changed' ? 1 : 0, unchanged: outcome === 'unchanged' ? 1 : 0,
     errors: outcome === 'failed' ? [{ message: 'Source data could not be loaded. The previous VDP is retained.' }] : [] };
@@ -129,7 +130,7 @@ test.each(['changed', 'unchanged', 'failed'])('Sync now preserves the open VDP a
   await screen.findByText(message);
   expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
   expect(await screen.findByRole('article', { name: 'Statement for Example Transit' })).toBeInTheDocument();
-  expect(global.fetch.mock.calls.filter(([url]) => url.endsWith('statement-runs'))).toHaveLength(2);
+  expect(global.fetch.mock.calls.filter(([url]) => url.endsWith('statement-runs'))).toHaveLength(1);
   expect(screen.queryByText('Loading automatic VDPs…')).not.toBeInTheDocument();
 });
 

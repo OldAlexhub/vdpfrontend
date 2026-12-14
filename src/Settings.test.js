@@ -82,11 +82,11 @@ test('editing an existing staff account saves division access and updates the ta
   expect(JSON.parse(save[1].body)).toMatchObject({ divisionIds: ['one', 'two'], expectedVersion: 2 });
 });
 
-test('data sync shows hourly status and starts a manual refresh without blocking settings', async () => {
+test('data sync shows the Eastern reconciliation schedule and starts a manual refresh without blocking settings', async () => {
   let running = false;
   global.fetch = jest.fn(async (url, options) => {
     if (url === '/api/staff/source-sync' && options.method === 'POST') { running = true; return response({ accepted: true }); }
-    if (url === '/api/staff/source-sync') return response({ available: true, running, intervalMinutes: 60, lastSuccessAt: '2026-12-06T17:00:00Z', changed: 2, newVersions: 3 });
+    if (url === '/api/staff/source-sync') return response({ available: true, running, times: ['00:00','18:00'], timeZone: 'America/New_York', nextSyncAt: '2026-12-06T23:00:00Z', lastSuccessAt: '2026-12-06T17:00:00Z', changed: 2, newVersions: 3 });
     return response({ users: [], divisions: [] });
   });
   render(<Settings user={admin} onBack={jest.fn()} onUserUpdated={jest.fn()} />);
@@ -95,7 +95,8 @@ test('data sync shows hourly status and starts a manual refresh without blocking
   await waitFor(() => expect(global.fetch.mock.calls.some(([url, options]) => url === '/api/staff/source-sync' && options.method === 'POST')).toBe(true));
   expect(await screen.findByRole('button', { name: /Syncing/ })).toBeDisabled();
   expect(screen.getByText('Last successful sync')).toBeInTheDocument();
-  expect(screen.getByText('Every hour')).toBeInTheDocument();
+  expect(screen.getByText('6 p.m. and midnight (Eastern)')).toBeInTheDocument();
+  expect(screen.getByText('Next reconciliation')).toBeInTheDocument();
 });
 
 test('switching divisions clears the previous Orion username while the selected division loads', async () => {

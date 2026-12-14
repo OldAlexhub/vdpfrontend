@@ -204,7 +204,7 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
   const displayedPeriod = draft || effectivePeriod || { from: '', to: '' };
   const detailPath = section === 'assets' && selected && selected.kind !== 'vehicles' && effectivePeriod ? `${base}/${selected.kind}/${encodeURIComponent(selected.id)}?${periodQuery(effectivePeriod)}&page=${page}${selected.tripId ? `&trip=${encodeURIComponent(selected.tripId)}` : ''}` : null;
   const detail = useWarehouse(detailPath, revision, onSessionExpired);
-  const refreshState = useRef({}); refreshState.current = { loading: directory.loading || !!detailPath && detail.loading, section };
+  const refreshState = useRef({}); refreshState.current = { loading: directory.loading || (!!detailPath && detail.loading), section };
 
   useEffect(() => {
     const update = () => { if (document.visibilityState !== 'hidden' && refreshState.current.section === 'assets' && !refreshState.current.loading) setRevision((value) => value + 1); };
@@ -263,7 +263,7 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
             {data.unassignedRecords > 0 && <p className="directory-notice">{data.unassignedRecords} performance records are awaiting operator assignment in the warehouse.</p>}
             <DirectoryTable kind="providers" records={data.providers || []} activity={providerActivity} onActivityChange={setProviderActivity} onOpen={(id) => open('providers', id)} uber={division.serviceType === 'uber'} />
           </>}</LoadState>}
-      <p className="warehouse-freshness">Warehouse records · {directory.data?.refreshedAt ? `Loaded ${new Date(directory.data.refreshedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Waiting for data'} · Updates every minute{directory.loading && directory.data ? ' · Refreshing…' : ''}</p>
+      <p className="warehouse-freshness">Saved performance · {directory.data?.refreshedAt ? `Calculated ${new Date(directory.data.refreshedAt).toLocaleString('en-US', { timeZone: 'America/New_York' })} Eastern` : 'Waiting for data'} · Reconciles at 6 p.m. and midnight Eastern{directory.loading && directory.data ? ' · Loading…' : ''}</p>
       </>}
     </div>
   </div>;

@@ -21,13 +21,14 @@ export default function SourceSyncSettings() {
     catch (failure) { setError(failure.message); } finally { setStarting(false); }
   }
   return <section className="settings-card"><h2>Warehouse data sync</h2>
-    <p>Warehouse data is saved in Compass Finance and refreshed every hour. Open Division 13 reporting, invoices and statement queues also check for updates every minute. Invoice saves and statement reviews verify current data. Changed values append new versions; manual corrections and saved document history are retained. The warehouse remains read-only.</p>
+    <p>Reports reconcile at 6 p.m. and midnight Eastern time. Opening a screen uses saved results. Changed source records replace their current values without counting twice; previous versions and manual corrections are retained. Sync now checks for updates immediately. Invoice saves and statement reviews also verify current evidence.</p>
     {error && <p role="alert" className="form-error">{error}</p>}
     {!status ? <p role="status">Loading sync status…</p> : !status.available ? <p>Connect the project MongoDB database to enable saved warehouse data.</p> : <>
       <table className="settings-permissions"><tbody>
         <tr><th scope="row">Status</th><td>{status.running ? 'Syncing…' : status.failed ? 'Needs attention — previous data retained' : 'Ready'}</td></tr>
         <tr><th scope="row">Last successful sync</th><td>{date(status.lastSuccessAt)} (New York)</td></tr>
-        <tr><th scope="row">Frequency</th><td>Every hour</td></tr>
+        <tr><th scope="row">Schedule</th><td>6 p.m. and midnight (Eastern)</td></tr>
+        <tr><th scope="row">Next reconciliation</th><td>{date(status.nextSyncAt)} (New York)</td></tr>
         <tr><th scope="row">Changed data feeds</th><td>{status.changed ?? 0}</td></tr>
         <tr><th scope="row">New record versions</th><td>{status.newVersions ?? 0}</td></tr>
         {!!status.failed && <tr><th scope="row">Feeds to retry</th><td>{status.failed}</td></tr>}
