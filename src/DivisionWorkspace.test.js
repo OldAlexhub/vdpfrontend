@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import DivisionWorkspace from './DivisionWorkspace';
 
 const division = { id: 'division-a', code: 'DIV_A', name: 'Division A', serviceType: 'standard', timezone: 'America/New_York' };
@@ -19,6 +19,22 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 const mount = (props = {}) => render(<DivisionWorkspace division={division} onBack={jest.fn()} onSessionExpired={jest.fn()} {...props} />);
+
+test('minute and focus refreshes never abort and restart a slow profile load', async () => {
+  jest.useFakeTimers();
+  let finish;
+  global.fetch = jest.fn(async url => url.includes('/providers/provider-a') ? new Promise(resolve => { finish = () => resolve(response({ provider, operators: [operator], period })); }) : response(directory));
+  mount(); fireEvent.click(await screen.findByRole('button', { name: 'Provider A' }));
+  await waitFor(() => expect(finish).toBeDefined());
+  const signal = global.fetch.mock.calls.find(([url]) => url.includes('/providers/provider-a'))[1].signal;
+  try {
+    act(() => { window.dispatchEvent(new Event('focus')); jest.advanceTimersByTime(60000); });
+    expect(global.fetch.mock.calls.filter(([url]) => url.includes('/providers/provider-a'))).toHaveLength(1);
+    expect(signal.aborted).toBe(false);
+    await act(async () => { finish(); });
+    expect(screen.getByRole('heading', { name: 'Provider A' })).toBeInTheDocument();
+  } finally { jest.useRealTimers(); }
+});
 
 const adjustmentFixture = {
   period, identityLinked: true, sourceLatestAt: '2026-12-03T13:00:00Z', review: { identity: 1, conflicts: 0, tolls: 0, amounts: 0 },

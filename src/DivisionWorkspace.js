@@ -17,10 +17,10 @@ const dateLabel = (value) => value ? new Date(`${value}T12:00:00Z`).toLocaleDate
 const initials = (value) => value.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('');
 const periodQuery = (period) => period ? new URLSearchParams(period).toString() : '';
 
-function useWarehouse(path, revision, onSessionExpired) {
+function useWarehouse(path, revision, onSessionExpired, enabled = true) {
   const [state, setState] = useState({ path: '', data: null, error: '', loading: true });
   useEffect(() => {
-    if (!path) return;
+    if (!path || !enabled) return;
     const controller = new AbortController();
     setState((previous) => ({ path, data: previous.path === path ? previous.data : null, error: '', loading: true }));
     api(path, { signal: controller.signal }).then((data) => {
@@ -31,7 +31,7 @@ function useWarehouse(path, revision, onSessionExpired) {
       else setState((previous) => ({ ...previous, error: error.message, loading: false }));
     });
     return () => controller.abort();
-  }, [path, revision, onSessionExpired]);
+  }, [path, revision, onSessionExpired, enabled]);
   return state.path === path ? state : { data: null, error: '', loading: true };
 }
 
@@ -116,7 +116,9 @@ function OperatorAdjustments({ path, revision, onSessionExpired, uber = false, f
     return <div className="operator-adjustments">
       <div className="adjustment-intro"><div><h3>Credits, deductions & tolls</h3></div></div>
       {!data.identityLinked && <p className="directory-notice">No unambiguous Orion operator link was found for this division.{uber && ' Uber refunds are matched separately by driver UUID.'}</p>}
-      {data.sourceNotices?.map(notice => <p className="directory-notice" key={notice}>{notice}</p>)}
+      {data.sourceNotices?.length > 0 && <details><summary>Warehouse source coverage</summary>
+        {data.sourceNotices.map(notice => <p key={notice}>{notice}</p>)}
+      </details>}
       {reviewCount > (data.reviewRecords?.length || 0) && <p className="directory-notice">{reviewCount - (data.reviewRecords?.length || 0)} related source records need an operator, division or duplicate-record review and are excluded from these totals.</p>}
       {data.review.amounts > 0 && <p className="directory-notice">{data.review.amounts} amounts could not be read. They remain in the ledger as “Not reported” and are excluded from totals.</p>}
       {data.review.periods > 0 && <p className="directory-notice">{data.review.periods} Uber refund totals span dates outside this selection. Include their full report period to see those amounts; totals are never split or prorated.</p>}
@@ -195,16 +197,17 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
   const [page, setPage] = useState(1);
   const refresh = () => setRevision((value) => value + 1);
   const base = `/staff/divisions/${encodeURIComponent(division.id)}`;
-  const directory = useWarehouse(can('assets.view') ? `${base}/directory?${periodQuery(period)}` : null, revision, onSessionExpired);
+  const directory = useWarehouse(can('assets.view') ? `${base}/directory?${periodQuery(period)}` : null, revision, onSessionExpired, section === 'assets');
   const effectivePeriod = period || directory.data?.period;
   const firstDate = directory.data?.historyStartDate;
   const asOf = directory.data?.asOf;
   const displayedPeriod = draft || effectivePeriod || { from: '', to: '' };
   const detailPath = section === 'assets' && selected && selected.kind !== 'vehicles' && effectivePeriod ? `${base}/${selected.kind}/${encodeURIComponent(selected.id)}?${periodQuery(effectivePeriod)}&page=${page}${selected.tripId ? `&trip=${encodeURIComponent(selected.tripId)}` : ''}` : null;
   const detail = useWarehouse(detailPath, revision, onSessionExpired);
+  const refreshState = useRef({}); refreshState.current = { loading: directory.loading || !!detailPath && detail.loading, section };
 
   useEffect(() => {
-    const update = () => { if (document.visibilityState !== 'hidden') setRevision((value) => value + 1); };
+    const update = () => { if (document.visibilityState !== 'hidden' && refreshState.current.section === 'assets' && !refreshState.current.loading) setRevision((value) => value + 1); };
     const timer = setInterval(update, 60000);
     window.addEventListener('focus', update);
     return () => { clearInterval(timer); window.removeEventListener('focus', update); };

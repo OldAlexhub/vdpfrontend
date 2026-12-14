@@ -7,7 +7,9 @@ export default function StatementAdjustments({ adjustments, financial, date, mon
     ...(financial.reviewRecords || []).map(row => ({ ...row, pending: 'matching' }))];
   const reviewCount = (financial.sourceReview || 0) + (financial.missingIdentity || 0);
   return <section className="statement-section"><h4>Bonuses, tolls & other adjustments</h4>
-    {financial.sourceNotices?.map(notice => <p className="statement-partial" key={notice}>{notice}</p>)}
+    {financial.sourceNotices?.length > 0 && <details className="statement-source-coverage"><summary>Warehouse source coverage</summary>
+      {financial.sourceNotices.map(notice => <p key={notice}>{notice}</p>)}
+    </details>}
     {rows.length > 0 ? <div className="statement-table-scroll"><table className="statement-table"><thead><tr>
       {['Date / report period', compact ? 'Operator / vehicle' : 'Operator', 'Category', 'Treatment', 'Amount', ...(!compact ? ['Note'] : [])].map(label => <th key={label} scope="col">{label}</th>)}
     </tr></thead><tbody>{rows.map(row => <tr key={`${row.pending ? 'pending:' : ''}${row.id}`}>
