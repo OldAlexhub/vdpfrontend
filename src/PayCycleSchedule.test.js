@@ -15,7 +15,7 @@ test('the shared schedule displays the four source columns and preserves cross-y
   expect(within(firstRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Dec 1, 2025Monday', 'Dec 14, 2025Sunday', 'Dec 29, 2025Monday', 'Jan 2, 2026Friday']);
   expect(within(table).getByText('Jan 29, 2027')).toBeInTheDocument();
   expect(screen.getByText(/without holiday adjustments/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '2026 source schedule' })).toHaveAttribute('href', '/api/staff/pay-cycles/source');
+  expect(screen.getByRole('link', { name: '2026 source schedule' })).toHaveAttribute('href', '/document?source=%2Fstaff%2Fpay-cycles%2Fsource');
 });
 
 test('changing years generates that shared calendar without showing stale dates on failure', async () => {

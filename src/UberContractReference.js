@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { documentUrl } from './documents';
 
 export function UberStandards({ schedule }) {
   if (!schedule.uberStandards?.length) return null;
-  return <div className="uber-contract-standards"><h5>Uber contract standards</h5><p>Provider-level weekly requirements. Operator metrics contribute to the fleet totals; they do not independently establish incentive eligibility.</p><dl>{schedule.uberStandards.map((rule, index) => <div key={index}><dt>{rule.label}</dt><dd>{rule.requirement}{rule.page && <a href={`${schedule.source.url}#page=${rule.page}`} target="_blank" rel="noreferrer">Source page {rule.page}</a>}</dd></div>)}</dl><p className="uber-evidence-note">Reported online hours are not automatically qualifying supply hours. Time-window, service-area, authorization and source-completeness checks remain necessary. Incentive eligibility and payments are not calculated here.</p></div>;
+  return <div className="uber-contract-standards"><h5>Uber contract standards</h5><p>Provider-level weekly requirements. Operator metrics contribute to the fleet totals; they do not independently establish incentive eligibility.</p><dl>{schedule.uberStandards.map((rule, index) => <div key={index}><dt>{rule.label}</dt><dd>{rule.requirement}{rule.page && <a href={documentUrl(`${schedule.source.url}#page=${rule.page}`)} target="_blank" rel="noreferrer">Source page {rule.page}</a>}</dd></div>)}</dl><p className="uber-evidence-note">Reported online hours are not automatically qualifying supply hours. Time-window, service-area, authorization and source-completeness checks remain necessary. Incentive eligibility and payments are not calculated here.</p></div>;
 }
 
 export default function UberContractReference({ division, period, onSessionExpired }) {

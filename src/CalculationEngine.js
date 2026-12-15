@@ -1,6 +1,7 @@
 import { usePermissions } from './Permissions';
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { documentUrl } from './documents';
 import { Icon } from './ui';
 import ContractHoursCheck from './ContractHoursCheck';
 import EngineVersions from './EngineVersions';
@@ -70,7 +71,7 @@ export default function CalculationEngine({ division, view, onViewChange, onSess
         </article></div> : <div className="engine-empty"><h4>No engines configured for this date</h4><p>Create an engine to enter rates and rules for this division.</p></div>
       : <div className="engine-layout"><div className="engine-options" role="group" aria-label="Service agreement settings">{data.agreements.map((item) => <button key={item.id} className="engine-option" aria-pressed={item.id === agreement?.id} onClick={() => setAgreementId(item.id)}><span className={`engine-mode engine-mode-${item.tuiMode}`}>{modeLabel(item.tuiMode)}</span><strong>{item.name}</strong><span>{item.scheduleIds.length} matching engines</span></button>)}</div>
         {agreement && <article className="engine-detail" aria-label="Service agreement details"><div className="engine-detail-heading"><div><span className="section-kicker">SERVICE TERMS</span><h4>{agreement.name}</h4></div><span className={`engine-mode engine-mode-${agreement.tuiMode}`}>{modeLabel(agreement.tuiMode)}</span></div>{versions(agreement, 'agreements')}<div className="engine-linked-schedules"><h5>Matching Schedule A engines</h5>{agreement.scheduleIds.map((id) => <button key={id} onClick={() => openSchedule(id)}><Icon name="calculator" width="18" height="18" /><span>{data.schedules.find((item) => item.id === id)?.name}</span><span>Configure engine</span></button>)}</div></article>}</div>}
-      {references.length > 0 && <details className="engine-references"><summary>Reference documents ({references.length})</summary><div>{references.map((item) => <a key={item.id} href={`${item.source.url}#page=${item.source.startPage}`} target="_blank" rel="noreferrer"><Icon name="document" width="17" height="17" /><span>{item.name}<small>{item.source.filename}</small></span><span className="sr-only"> (opens in a new tab)</span></a>)}</div></details>}
+      {references.length > 0 && <details className="engine-references"><summary>Reference documents ({references.length})</summary><div>{references.map((item) => <a key={item.id} href={documentUrl(`${item.source.url}#page=${item.source.startPage}`)} target="_blank" rel="noreferrer"><Icon name="document" width="17" height="17" /><span>{item.name}<small>{item.source.filename}</small></span><span className="sr-only"> (opens in a new tab)</span></a>)}</div></details>}
       <ContractHoursCheck divisionId={division.id} serviceType={division.serviceType} onSessionExpired={onSessionExpired} />
     </>}
   </section>;

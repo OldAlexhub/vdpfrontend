@@ -26,7 +26,7 @@ test('Schedule A selection follows its TUI flag to the agreement and returns to 
   fireEvent.click(screen.getByRole('button', { name: 'View agreement' }));
   expect(screen.getByRole('heading', { name: 'Non-TUI service agreement' })).toBeInTheDocument();
   fireEvent.click(screen.getByText(/Reference documents/));
-  expect(screen.getByRole('link', { name: /Non-TUI service agreement/ })).toHaveAttribute('href', document('standard-agreement').url + '#page=1');
+  expect(screen.getByRole('link', { name: /Non-TUI service agreement/ })).toHaveAttribute('href', '/document?source=%2Fstaff%2Fdivisions%2Fdivision%2Fcalculation-engine%2Fdocuments%2Fstandard-agreement#page=1');
   fireEvent.click(within(screen.getByRole('article', { name: 'Service agreement details' })).getByRole('button', { name: /Standard per trip/ }));
   expect(screen.getByRole('heading', { name: 'Standard per trip' })).toBeInTheDocument();
   expect(global.fetch.mock.calls.every(([url]) => url.includes('/staff/divisions/division/calculation-engine'))).toBe(true);

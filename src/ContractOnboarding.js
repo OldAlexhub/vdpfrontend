@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, apiUrl } from './api';
+import { documentUrl } from './documents';
 import { usePermissions } from './Permissions';
 import { contractDraft } from './EngineVersions';
 import ProfileContractFields from './ProfileContractFields';
@@ -101,7 +102,7 @@ function ContractRecord({ base, contractId, onBack, onRefresh, onSessionExpired 
       {contract.status==='awaiting_contractor'&&<div className="contract-link"><label>Private signing link<input readOnly value={link} onFocus={event=>event.target.select()} /></label><button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopied(true);}catch{setError('Select and copy the signing link.');}}}>{copied?'Copied':'Copy signing link'}</button></div>}
       {contract.profileSync?.status==='needs_review'&&<p className="form-error" role="alert">{contract.profileSync.message}</p>}
       <div className="contract-document-tabs">{contract.documents.map(row=><button key={row.id} aria-pressed={row.id===doc?.id} onClick={()=>setSelected(row.id)}>{branchLabel(row.branch)} · {label(row.status)}</button>)}</div>
-      {doc&&<><a href={apiUrl(`${base}/contracts/${contract.id}/documents/${doc.id}/pdf`)} target="_blank" rel="noreferrer">Open {doc.status==='completed'?'signed document':'document and entered terms'}</a><iframe title={doc.name} className="contract-pdf" src={apiUrl(`${base}/contracts/${contract.id}/documents/${doc.id}/pdf?version=${contract.version}`)} />
+      {doc&&<><a href={documentUrl(`${base}/contracts/${contract.id}/documents/${doc.id}/pdf?version=${contract.version}`)} target="_blank" rel="noreferrer">Open {doc.status==='completed'?'signed document':'document and entered terms'}</a><iframe title={doc.name} className="contract-pdf" src={apiUrl(`${base}/contracts/${contract.id}/documents/${doc.id}/pdf?version=${contract.version}`)} />
         {can('contracts.edit')&&contract.status!=='voided'&&doc.status==='awaiting_countersign'&&!locked&&<ContractSignature key={`${doc.id}:${contract.version}`} contract={contract} doc={doc} party="countersigner" base={`${base}/contracts/${contract.id}`} onSaved={saved} onSessionExpired={onSessionExpired} />}
         {locked&&doc.status==='awaiting_countersign'&&<p>Complete the Service Agreement countersignature first.</p>}
       </>}
