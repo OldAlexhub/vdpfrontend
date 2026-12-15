@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import StatementDocument from './StatementDocument';
 
 const week = { from: '2026-11-16', to: '2026-11-22', contractedHours: 40, attainment: .9, tier: '90% TUI tier', summary: { completedTrips: 1 }, tui: { records: 1, hours: 36 }, calculation: { estimatedCoreCents: 1690, earnedIncentiveCents: 130 } };
@@ -29,4 +29,33 @@ test('incomplete hours do not promise an incentive or misstate the earned tier',
   render(<StatementDocument statement={{ ...statement, weekly: [{ ...week, attainment: null }], calculation: { ...statement.calculation, incentiveComplete: false, earnedIncentiveCents: null } }} />);
   expect(screen.getByText(/TUI is pending until/)).toBeInTheDocument();
   expect(screen.queryByText(/would add/)).not.toBeInTheDocument();
+});
+
+test('one warehouse transition VDP prints separate dated recipient sections and one combined amount', () => {
+  const independent = { ...statement, payee: { type: 'operator', id: 'operator', name: 'Owner' }, provider: { name: 'Owner' },
+    servicePeriod: { from: '2026-11-16', to: '2026-11-22' } };
+  const provider = { ...statement, payee: { type: 'provider', id: 'company', name: 'Company' }, provider: { name: 'Company' },
+    servicePeriod: { from: '2026-11-23', to: '2026-11-29' } };
+  render(<StatementDocument statement={{ ...provider, recipientSections: [independent, provider],
+    payeeTransition: { effectiveFrom: '2026-11-23' }, calculation: { ...statement.calculation, version: 1, knownSubtotalCents: 3640 } }} />);
+  expect(screen.getByRole('heading', { name: 'Owner / Company' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Owner · Independent operator' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Company · Provider' })).toBeInTheDocument();
+  expect(screen.getByText('$36.40')).toBeInTheDocument();
+  expect(screen.getAllByText('Section subtotal')).toHaveLength(2);
+  const details = screen.getAllByText('Alex / Operator detail', { selector: 'summary' }).map(row => row.parentElement);
+  fireEvent(window, new Event('beforeprint')); expect(details.every(row => row.open)).toBe(true);
+  fireEvent(window, new Event('afterprint')); expect(details.every(row => !row.open)).toBe(true);
+});
+
+test('the independent statement displays holiday hours and the later provider transition without changing its recipient', () => {
+  const holidayWeek = { ...week, from: '2026-11-23', to: '2026-11-29', contractedHours: 34.5, holiday: { originalHours: 57.5, excludedHours: 23 }, tui: { hours: 35.9 }, attainment: 1 };
+  render(<StatementDocument statement={{ ...statement, payee: { type: 'operator' }, provider: { name: 'Ellen Westra Mireles' },
+    holidayCalculation: { dates: ['2026-11-26', '2026-11-27'] }, weekly: [holidayWeek],
+    payeeTransition: { operatorName: 'Ellen Westra Mireles', providerName: 'CBJ', effectiveFrom: '2026-12-07' } }} />);
+  const row = screen.getByRole('row', { name: /Nov 23, 2026 57.5 23 34.5 35.9 100%/ });
+  expect(within(row).getByText('23')).toBeInTheDocument();
+  expect(screen.getByText(/Holiday calculation: Nov 26, 2026, Nov 27, 2026/)).toBeInTheDocument();
+  expect(screen.getByText(/Ellen Westra Mireles operated independently before CBJ service began on Dec 7, 2026/)).toBeInTheDocument();
+  expect(screen.getByRole('article', { name: 'Statement for Ellen Westra Mireles' })).toBeInTheDocument();
 });

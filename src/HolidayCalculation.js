@@ -24,7 +24,7 @@ export default function HolidayCalculation({ base, cycle, onClose, onSubmitted, 
     finally { setBusy(false); }
   }
   return <dialog ref={dialog} className="holiday-dialog" aria-labelledby="holiday-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
-    <form onSubmit={submit}><h3 id="holiday-title">Holiday calculation</h3><p>Select the holiday dates for all providers in this pay cycle. Required TUI hours are reduced; hours worked still count.</p>
+    <form onSubmit={submit}><h3 id="holiday-title">Holiday calculation</h3><p>Select the holiday dates for providers and independent operators in this pay cycle. Each statement uses its own contracted schedule. Required TUI hours are reduced; hours worked still count.</p>
       {error && <p role="alert" className="form-error">{error}</p>}
       {!state ? <p role="status">Loading holiday dates...</p> : <fieldset disabled={busy}><legend>Holiday dates</legend><div className="holiday-dates">{datesIn(cycle).map(date => <label key={date}><input type="checkbox" checked={dates.includes(date)} onChange={event => setDates(previous => event.target.checked ? [...previous, date] : previous.filter(value => value !== date))} />{label(date)}</label>)}</div></fieldset>}
       <div className="vdp-toolbar"><button type="button" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="statement-primary" disabled={busy || !state}>{busy ? 'Submitting...' : 'Submit'}</button></div>

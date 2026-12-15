@@ -63,6 +63,44 @@ test('Holiday calculation submits the chosen dates for the cycle and keeps the q
   expect(screen.getByRole('table', { name: 'VDP review queue' })).toBeInTheDocument();
 });
 
+test('holiday completion reloads the independent draft and reports actual reductions', async () => {
+  const original = global.fetch.getMockImplementation(); let run = null, finished = false;
+  const independent = { type: 'operator', id: 'operator', name: 'Ellen Westra Mireles' };
+  const transition = { operatorName: independent.name, providerName: 'CBJ', effectiveFrom: '2026-12-07' };
+  rows = [{ ...readyRow, payee: independent, portalAvailable: false, payeeTransition: transition }];
+  const ownDocument = { ...document, provider: independent, payee: independent, payeeTransition: transition,
+    weekly: [{ from: '2026-11-23', to: '2026-11-29', contractedHours: 57.5, tui: { hours: 35.9 }, attainment: .6243, tier: 'Core rate', summary, calculation: {} }],
+    calculation: { ...document.calculation, version: 14, lines: [], tui: { rows: [] }, tripDetails: [], incentiveComplete: true } };
+  global.fetch.mockImplementation(async (url, options) => {
+    if (url.includes('/statement-holidays')) {
+      if (options.method !== 'POST') return response({ id: null, dates: [] });
+      run = { id: 'holiday-run', kind: 'holiday', running: true, processed: 0, total: 1, errors: [] };
+      return response({ holiday: { id: 'holiday' }, run });
+    }
+    if (url.includes('statement-queue')) return response({ rows: clone(rows), run });
+    if (url.endsWith('/statements/draft')) return response(!finished ? ownDocument : { ...ownDocument, contentHash: 'holiday-hash',
+      holidayCalculation: { dates: ['2026-11-26', '2026-11-27'] }, weekly: [{ ...ownDocument.weekly[0], contractedHours: 34.5,
+        holiday: { originalHours: 57.5, excludedHours: 23 }, attainment: 1, tier: '98% TUI tier' }] });
+    return original(url, options);
+  });
+  render(<StatementQueue division={division} />);
+  await screen.findByRole('button', { name: 'Open VDP' });
+  fireEvent.change(screen.getByLabelText('Search providers'), { target: { value: 'CBJ' } });
+  expect(screen.getByRole('button', { name: 'Open VDP' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open VDP' }));
+  await screen.findByRole('article', { name: 'Statement for Ellen Westra Mireles' });
+  fireEvent.click(screen.getByRole('button', { name: 'Holiday calculation' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Thu, Nov 26' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Fri, Nov 27' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await screen.findByText('Calculating holidays 0 / 1…');
+  finished = true; rows[0] = { ...rows[0], contentHash: 'holiday-hash' };
+  run = { ...run, running: false, changed: 1, unchanged: 0, processed: 1, holidayResults: { reduced: 1, pending: 0 } };
+  fireEvent(window, new Event('focus'));
+  await screen.findByText('Holiday calculation complete. 1 VDP updated; 0 unchanged. 1 with holiday-hour reductions.');
+  expect(await screen.findByRole('row', { name: /Nov 23, 2026 57.5 23 34.5 35.9 100%/ })).toBeInTheDocument();
+});
+
 test('one updating draft reloads changed content under the same ID without showing draft history', async () => {
   const original = global.fetch.getMockImplementation(); let changed = false;
   global.fetch.mockImplementation(async (url, options) => url.endsWith('/statements/draft') && changed

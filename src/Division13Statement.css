@@ -26,3 +26,6 @@
   .statement-operator-detail > * { content-visibility: visible !important; }
   .statement-operator-detail::details-content { display: contents; content-visibility: visible !important; }
 }
+.statement-recipient-section { margin-top: 2rem; border-top: 2px solid #70408c; padding-top: 1rem; }
+.statement-recipient-section > .statement-document { border: 0; box-shadow: none; padding: 0; }
+@media print { .statement-recipient-section { break-before: page; } }

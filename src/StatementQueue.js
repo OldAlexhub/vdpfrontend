@@ -15,9 +15,14 @@ const statusLabel = (row, division) => division.code === 'DIV_13' && row.status 
 const memoryKey = divisionId => `compass-finance.vdp-queue.${divisionId}`;
 const remembered = id => { try { return JSON.parse(sessionStorage.getItem(memoryKey(id))) || {}; } catch { return {}; } };
 const approvalLabel = row => row.release?.recall ? 'Pulled back from provider' : row.release?.approval ? row.release.approval.method === 'automatic' ? 'Auto-approved' : 'Provider approved' : row.release?.current ? 'Awaiting provider' : row.release ? 'Earlier version released' : 'Not released';
+const transitionLabel = row => row.payeeTransition ? `${row.payeeTransition.operatorName} → ${row.payeeTransition.providerName} · from ${statementDate(row.payeeTransition.effectiveFrom)}` : '';
 const syncResult = run => run.errors.length ? 'Sync finished with errors. Previous VDPs were retained where data could not be refreshed.'
   : run.changed ? `Sync complete. ${run.changed === 1 ? '1 VDP updated' : `${run.changed} VDPs updated`}.`
     : 'Sync complete. No changes found in the warehouse.';
+const holidayResult = run => run.errors.length ? 'Holiday calculation finished with errors. Previous VDPs were retained where recalculation failed.'
+  : run.total === 0 ? 'Holiday dates saved. No statements with reported service were found for this cycle.'
+    : run.holidayResults ? `Holiday calculation complete. ${run.changed || 0} VDP${run.changed === 1 ? '' : 's'} updated; ${run.unchanged || 0} unchanged. ${run.holidayResults.reduced} with holiday-hour reductions.${run.holidayResults.pending ? ` ${run.holidayResults.pending} still need holiday inputs; check Items to resolve.` : ''}`
+      : 'Holiday calculation finished. Check Holiday hours and Adjusted target in the weekly table.';
 const runProgress = run => run?.queued ? (run.kind === 'holiday' ? 'Holiday calculation queued behind the current calculation…' : 'Sync queued…')
   : run?.kind === 'holiday' ? run.phase === 'preparing' ? 'Loading stored cycle data…'
     : `Calculating holidays ${run.processed} / ${run.total}${run.currentPayee ? ` · ${run.currentPayee}` : ''}…`
@@ -72,7 +77,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     }
     const result = queue.run.id === syncRequest.id ? queue.run : queue.run.completed?.find(run => run.id === syncRequest.id);
     if (!result || result.running) return;
-    setNotice(syncRequest.kind === 'holiday' ? result.errors.length ? 'Holiday calculation finished with errors. Previous VDPs were retained where recalculation failed.' : 'Holiday calculation complete. Provider drafts are updated.' : syncResult(result)); setSyncRequest(null);
+    setNotice(syncRequest.kind === 'holiday' ? holidayResult(result) : syncResult(result)); setSyncRequest(null);
   }, [base, cycleId, queue, syncRequest]);
   const rows = queue?.rows || [], current = rows.find(row => `${row.payee.type}:${row.payee.id}` === payeeKey);
   useEffect(() => { setHistoryId(''); setHistory([]); }, [cycleId, payeeKey]);
@@ -95,7 +100,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   }, [base, current?.id, current?.contentHash, historyId]);
   const pushable = row => row.status === 'reviewed' && row.portalAvailable && !row.release?.current;
   const eligible = rows.filter(pushable), checked = eligible.filter(row => selected.includes(row.id));
-  const filtered = rows.filter(row => row.payee.name.toLowerCase().includes(search.toLowerCase().trim()) && (filter === 'all' || (filter === 'questions' ? row.questionCount > 0 : row.status === filter)));
+  const filtered = rows.filter(row => `${row.payee.name} ${transitionLabel(row)}`.toLowerCase().includes(search.toLowerCase().trim()) && (filter === 'all' || (filter === 'questions' ? row.questionCount > 0 : row.status === filter)));
   async function perform(action, success) {
     setBusy(true); setError(''); setNotice('');
     try { await action(); setNotice(success); setSelected([]); }
@@ -133,7 +138,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {syncing || queue?.run?.running ? <span role="status">{runProgress(queue?.run)}</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
       </div>
       {holidayOpen && <HolidayCalculation base={base} cycle={options.cycles.find(row => row.id === cycleId)} onClose={() => setHolidayOpen(false)} onSessionExpired={onSessionExpired} onSubmitted={result => {
-        setHolidayOpen(false); setNotice('Holiday dates saved. Recalculating the cycle for all providers.');
+        setHolidayOpen(false); setNotice('Holiday dates saved. Recalculating provider and independent-operator statements for this cycle.');
         setSyncRequest({ base, cycleId, id: result.run.id, kind: 'holiday' });
         setQueue(previous => previous ? { ...previous, run: result.run } : previous); setRevision(value => value + 1);
       }} />}
@@ -147,6 +152,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {can('statements.release') && current.release && !current.release.recall && <button disabled={busy || syncing} onClick={() => recall(current)}>Pull back from provider</button>}
         <button disabled={!document} onClick={() => window.print()}>Print / Save PDF</button></div>
         {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator - Internal statement</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
+        {current.payeeTransition && <p className="vdp-subtle">{transitionLabel(current)}. Service remains with its dated recipient.</p>}
         {current.hoursChanged && <p role="status">Contracted hours changed. Sync this VDP to update the draft.</p>}
         {current.holidaysChanged && <p role="status">Holiday dates changed. This draft needs recalculation.</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
@@ -161,7 +167,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {can('statements.release') && <><button disabled={busy || !eligible.length} onClick={() => setSelected(eligible.map(row => row.id))}>Select all reviewed providers ({eligible.length})</button><button className="statement-primary" disabled={busy || syncing || !checked.length || !!queue.run?.running} onClick={() => push(checked)}>Push selected ({checked.length})</button></>}
       </div><div className="vdp-table-scroll"><table className="vdp-queue" aria-label="VDP review queue"><thead><tr>{can('statements.release') && <th>Select</th>}<th>Recipient</th><th>Calculated amount</th><th>Accounting</th><th>Provider approval</th><th>Questions</th><th>Action</th></tr></thead><tbody>{filtered.map(row => <tr key={row.id}>
         {can('statements.release') && <td><input aria-label={`Select ${row.payee.name}`} type="checkbox" disabled={!pushable(row) || busy} checked={selected.includes(row.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, row.id] : previous.filter(id => id !== row.id))} /></td>}
-        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'}</small></th><td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{statusLabel(row, division)}</span></td><td>{approvalLabel(row)}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
+        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'}</small>{row.payeeTransition && <small>{transitionLabel(row)}</small>}</th><td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{statusLabel(row, division)}</span></td><td>{approvalLabel(row)}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
       </tr>)}</tbody></table></div>{!filtered.length && <p>{queue.run?.running ? 'VDPs will appear as they are calculated.' : 'No matching VDPs for this cycle.'}</p>}</>}
     </>}
   </section>;
