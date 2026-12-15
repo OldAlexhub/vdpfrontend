@@ -5,6 +5,7 @@ import StatementLeases from './StatementLeases';
 import StatementFuel from './StatementFuel';
 import StatementGaps from './StatementGaps';
 import './Division13Statement.css';
+import { StatementBrand } from './ui';
 
 const number = (value, digits = 2) => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: digits }) : 'Pending';
 const income = row => Number.isSafeInteger(row?.estimatedCoreCents) ? row.estimatedCoreCents + (row.earnedIncentiveCents || 0) : null;
@@ -30,7 +31,7 @@ export default function Division13Statement({ statement, date, money, showGapLis
   const trips = calculation.tripDetails || [];
   const bands = [...new Set(trips.map(row => row.band))];
   return <article ref={report} className="statement-document division13-report" aria-label={`Statement for ${provider.name}`}>
-    <header className="statement-masthead"><div><div className="statement-eyebrow">BIG STAR TRANSIT / DIVISION 13</div><h2>Vendor pay cycle</h2><h3>{provider.name}</h3></div><span className="statement-draft">{released ? `Released VDP · v${statement.version}` : 'Current draft'}</span></header>
+    <header className="statement-masthead"><div><div className="statement-eyebrow">DIVISION 13 / VENDOR STATEMENT</div><h2>Vendor pay cycle</h2><h3>{provider.name}</h3></div><div className="statement-identity"><StatementBrand /><span className="statement-draft">{released ? `Released VDP · v${statement.version}` : 'Current draft'}</span></div></header>
     <dl className="statement-period"><div><dt>Service period</dt><dd>{date(cycle.startDate)} - {date(cycle.endDate)}</dd></div><div><dt>Submission closes</dt><dd>{date(cycle.submissionCloseDate)}</dd></div><div><dt>Scheduled remittance</dt><dd>{date(cycle.remittanceDate)}</dd></div></dl>
     <div className="statement-money-grid">{[['Estimated Revenue', income(calculation)], ['Bonuses / credits', totals.creditsCents], ['Toll expenses', totals.tollExpensesCents], ['Lease deductions', totals.leaseCents], ['Reported deductions', totals.deductionsCents], [released ? 'Released VDP amount' : calculation.status === 'ready' ? 'Calculated VDP amount' : 'Subtotal before gaps', released ? statement.review?.amountCents : calculation.knownSubtotalCents]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong>{label === 'Toll expenses' && statement.financial?.tollCoverage?.status === 'partial' && <small className="statement-partial">Partial coverage</small>}{label === 'Estimated Revenue' && !calculation.incentiveComplete && calculation.tui && <small className="statement-partial">TUI pending</small>}</div>)}</div>
     <StatementOpportunity statement={statement} money={money} date={date} />

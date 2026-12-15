@@ -31,7 +31,7 @@ test('Pivit import gaps retain the known clock and identify the unimported clock
   const book = statementGapWorkbook(statement, [{ code: 'tui_attendance', records: [{ ...duty, issueKind: 'pivit_timing_import',
     reason: 'Pull-in time is absent from the imported Pivit duty.' }] }]);
   const headers = book.data[1].map(cell => cell.value), row = book.data[2];
-  expect(row[headers.indexOf('Pull-in')]).toMatchObject({ value: 'Not imported', backgroundColor: '#FFF2CC' });
+  expect(row[headers.indexOf('Pull-in')]).toMatchObject({ value: 'Not imported', backgroundColor: '#F8B619' });
   expect(row[headers.indexOf('Pullout')].value.toISOString()).toBe('2026-11-16T06:00:00.000Z');
 });
 
@@ -49,7 +49,7 @@ test('workbook has highlighted missing cells, typed local dates and literal text
   const headers = book.data[1].map(cell => cell.value);
   const cell = (row, label) => row[headers.indexOf(label)];
   const clockRow = book.data.slice(2).find(row => cell(row, 'Needs attention').value === 'Pull-in');
-  expect(cell(clockRow, 'Pull-in')).toMatchObject({ value: 'Missing', backgroundColor: '#FFF2CC' });
+  expect(cell(clockRow, 'Pull-in')).toMatchObject({ value: 'Missing', backgroundColor: '#F8B619' });
   expect(cell(clockRow, 'Pullout').value.toISOString()).toBe('2026-11-16T06:00:00.000Z');
   expect(cell(clockRow, 'Pullout').backgroundColor).toBeUndefined();
   const moneyRow = book.data.slice(2).find(row => cell(row, 'Transaction').value === '=1+1');

@@ -8,7 +8,7 @@ import ChangePassword from './ChangePassword';
 import ProviderPortal from './ProviderPortal';
 import DocumentViewer from './DocumentViewer';
 
-function Login({ onLogin, initialError, initialRole = 'staff' }) {
+export function Login({ onLogin, initialError, initialRole = 'staff' }) {
   const [role, setRole] = useState(initialRole);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -40,27 +40,26 @@ function Login({ onLogin, initialError, initialRole = 'staff' }) {
   }
 
   return <main className="login-page">
+    <header className="login-header"><Brand /><span>Staff &amp; provider workspace</span></header>
     <section className="welcome-panel" aria-label="About Compass Finance">
-      <Brand light />
       <div className="welcome-copy">
-        <span className="eyebrow">A CLEARER WAY FORWARD</span>
-        <h1>One place.<br />Better direction.</h1>
-        <p>A shared home for our team and the providers we work with.</p>
+        <span className="eyebrow">COMPASS FINANCE</span>
+        <h1>A clear view.<br />Every cycle.</h1>
+        <p>Your operations, statements and conversations. Together in one workspace.</p>
       </div>
-      <div className="compass-art" aria-hidden="true">
-        <div className="orbit orbit-outer" /><div className="orbit orbit-middle" /><div className="orbit orbit-inner" />
-        <div className="compass-axis axis-horizontal" /><div className="compass-axis axis-vertical" />
-        <span className="north-marker">N</span><span className="south-marker">S</span>
-        <div className="compass-needle" /><div className="compass-center" />
-      </div>
+      <ul className="welcome-features">
+        <li><Icon name="document" /><div><strong>Statements with clarity</strong><span>Review each cycle and its supporting detail.</span></div></li>
+        <li><Icon name="vehicle" /><div><strong>Performance in focus</strong><span>Stay connected to the work behind the numbers.</span></div></li>
+        <li><Icon name="provider" /><div><strong>A shared conversation</strong><span>Keep provider questions and reviews together.</span></div></li>
+      </ul>
       <div className="welcome-footer"><span className="small-line" />Built around the people behind the work.</div>
     </section>
 
     <section className="signin-panel" aria-labelledby="signin-title">
       <div className="signin-content">
-        <div className="section-kicker">WELCOME TO COMPASS FINANCE</div>
-        <h2 id="signin-title">Your workspace awaits.</h2>
-        <p className="signin-description">Choose your portal to get started.</p>
+        <div className="section-kicker">WELCOME BACK</div>
+        <h2 id="signin-title">Sign in to your workspace.</h2>
+        <p className="signin-description">Choose your portal, then enter your details.</p>
         <fieldset className="portal-picker" disabled={submitting}>
           <legend className="sr-only">Choose your portal</legend>
           {[['staff', 'Staff', 'For our internal team'], ['provider', 'Provider', 'For our service partners']].map(([value, title, description]) => (

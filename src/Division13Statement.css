@@ -1,17 +1,17 @@
-.division13-report { color: #19354a; border-radius: 0; box-shadow: none; }
+.division13-report { color: var(--ink); border-radius: 0; box-shadow: none; }
 .division13-report .statement-masthead h2 { font-size: 1.7rem; }
-.division13-report .statement-money-grid { border-top: 2px solid #12868e; border-bottom: 0; background: transparent; gap: 12px; }
+.division13-report .statement-money-grid { border-top: 3px solid var(--accent); border-bottom: 0; background: transparent; gap: 12px; }
 .division13-report .statement-money-grid > div { background: transparent; border: 0; padding: 12px 0; }
-.division13-report .statement-section h4 { color: #19354a; margin-bottom: 12px; }
-.division13-report .statement-opportunity h4 { color: #007f88; }
+.division13-report .statement-section h4 { color: var(--ink); margin-bottom: 12px; }
+.division13-report .statement-opportunity h4 { color: var(--primary); }
 .statement-opportunity p { font-size: .875rem; line-height: 1.6; margin: 8px 0; }
-.division13-report .statement-table thead { background: #e8f0f3; }
+.division13-report .statement-table thead { background: var(--primary-soft); }
 .division13-report .statement-table { font-size: .8rem; }
 .division13-report .statement-table td, .division13-report .statement-table th { padding: 8px; }
-.statement-operator-detail { margin: 22px 0; border-top: 1px solid #c6d8df; }
-.statement-operator-detail > summary { padding: 16px 0; font-size: 1.05rem; font-weight: 700; color: #007f88; cursor: pointer; }
+.statement-operator-detail { margin: 22px 0; border-top: 1px solid var(--border); }
+.statement-operator-detail > summary { padding: 16px 0; font-size: 1.05rem; font-weight: 700; color: var(--primary); cursor: pointer; }
 .operator-print-heading { display: none; }
-.division13-report .trip-day h4 { background: #19354a; color: white; padding: 10px; margin-bottom: 0; }
+.division13-report .trip-day h4 { background: var(--primary); color: white; padding: 10px; margin-bottom: 0; }
 @media print {
   @page division13 { size: landscape; margin: 12mm; }
   .division13-report { page: division13; padding: 0; font-size: 9pt; }
@@ -22,7 +22,7 @@
   .division13-report .statement-table tr { break-inside: avoid; }
   .statement-operator-detail { break-before: page; }
   .statement-operator-detail > summary { display: none; }
-  .operator-print-heading { display: block; font-size: 15pt; font-weight: bold; color: #007f88; margin-bottom: 12px; }
+  .operator-print-heading { display: block; font-size: 15pt; font-weight: bold; color: var(--primary); margin-bottom: 12px; }
   .statement-operator-detail > * { content-visibility: visible !important; }
   .statement-operator-detail::details-content { display: contents; content-visibility: visible !important; }
 }

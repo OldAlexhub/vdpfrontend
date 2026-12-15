@@ -1,0 +1,23 @@
+/* Supplied artwork stays unchanged, on white, with clear space on every side. */
+.brand { display: inline-flex; align-items: center; gap: 24px; padding: 16px; background: white; color: var(--ink); flex-shrink: 0; }
+.brand-logo { display: block; width: 190px; height: auto; }
+.brand-product { border-left: 1px solid var(--border); padding-left: 24px; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.public-contract > .brand { margin-bottom: 24px; }
+.statement-brand { display: inline-block; padding: 18px; background: white; }
+.statement-brand img { display: block; width: 210px; max-width: 100%; height: auto; }
+.statement-identity { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
+.statement-identity .statement-draft { align-self: flex-end; }
+@media (max-width: 680px) {
+  .brand { padding: 12px; gap: 14px; }
+  .brand-logo { width: 148px; }
+  .brand-product { display: none; }
+  .statement-masthead { flex-wrap: wrap; }
+  .statement-identity { align-items: flex-start; order: -1; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .statement-brand { padding: 14px; }
+  .statement-brand img { width: 180px; }
+}
+@media print {
+  .statement-identity { order: initial; width: auto; flex-direction: column; align-items: flex-end; break-inside: avoid; }
+  .statement-brand { padding: 4mm; }
+  .statement-brand img { width: 48mm; }
+}

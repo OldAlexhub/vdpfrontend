@@ -4,6 +4,7 @@ import { documentUrl } from './documents';
 import ContractFields from './ContractFields';
 import ContractTable, { ContractRow } from './ContractTable';
 import ContractIntroVideo from './ContractIntroVideo';
+import { Brand } from './ui';
 import './CalculationEngine.css';
 import './ProfileContracts.css';
 import './Contracting.css';
@@ -44,7 +45,7 @@ export default function ContractSigning({ token }) {
   const policy = contract?.introVideo;
   const videoKey = `${token}:${policy?.videoId}:${policy?.required}`;
   const showIntroduction = contract?.documents.some((row) => row.status === 'awaiting_contractor') && policy?.enabled !== false && (policy?.videoId || policy?.required || policy?.unavailable) && !policy?.completedAt && introduction?.key !== videoKey;
-  return <main className="contracting public-contract"><header className="contracting-heading"><div><span className="section-kicker">COMPASS FINANCE</span><h1>Your contract</h1>{contract && <p>{contract.number} · {contract.contractor.company} · Effective {contract.effectiveDate}</p>}</div><button onClick={()=>{setError('');setRefresh((v)=>v+1);}}>Refresh</button></header>
+  return <main className="contracting public-contract"><Brand /><header className="contracting-heading"><div><span className="section-kicker">COMPASS FINANCE</span><h1>Your contract</h1>{contract && <p>{contract.number} · {contract.contractor.company} · Effective {contract.effectiveDate}</p>}</div><button onClick={()=>{setError('');setRefresh((v)=>v+1);}}>Refresh</button></header>
     {error && <p className="form-error" role="alert">{error}</p>}{!contract&&!error&&<p role="status">Loading your contract…</p>}
     {showIntroduction && <ContractIntroVideo key={videoKey} policy={policy} onContinue={(completion) => setIntroduction({ key: videoKey, completion })} />}
     {contract&&doc&&!showIntroduction&&<><div className="contract-document-tabs">{contract.documents.map((row)=><button key={row.id} disabled={row.locked} aria-pressed={row.id===doc.id} onClick={()=>setSelected(row.id)}>{row.branch==='serviceagreement'?'Service agreement':'Schedule A'} · {row.status.replaceAll('_',' ')}</button>)}</div>

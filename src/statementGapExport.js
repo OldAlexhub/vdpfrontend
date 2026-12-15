@@ -104,7 +104,7 @@ function localInstant(value, timezone) {
 export function statementGapWorkbook(statement, gaps) {
   const rows = statementGapRows(statement, gaps);
   const visible = columns.filter(([key]) => ['date', 'operator', 'route', 'fields', 'details'].includes(key) || rows.some(row => present(row[key]) || row.highlights.has(key)));
-  const header = visible.map(([, label]) => ({ value: label, fontWeight: 'bold', backgroundColor: '#285B4E', textColor: '#FFFFFF', wrap: true }));
+  const header = visible.map(([, label]) => ({ value: label, fontWeight: 'bold', backgroundColor: '#70408C', textColor: '#FFFFFF', wrap: true }));
   const data = rows.map(row => {
     const height = Math.max(32, ...visible.map(([key, , width]) => {
       const text = row[key] instanceof Set ? [...row[key]].join('\n') : String(row[key] ?? '');
@@ -119,7 +119,7 @@ export function statementGapWorkbook(statement, gaps) {
     const highlight = row.highlights.has(key) || key === 'fields';
     return { value: value ?? null, type: value instanceof Date ? Date : typeof value === 'number' ? Number : String,
       ...(value instanceof Date ? { format: kind === 'date' ? 'mm/dd/yy' : 'mm/dd/yy hh:mm' } : typeof value === 'number' ? { format: kind === 'money' ? '$#,##0.00;($#,##0.00);$0.00' : '0.##' } : {}),
-      wrap: true, alignVertical: 'top', ...(index === 0 ? { height } : {}), ...(highlight ? { backgroundColor: '#FFF2CC', textColor: '#6B4F00' } : {}) };
+      wrap: true, alignVertical: 'top', ...(index === 0 ? { height } : {}), ...(highlight ? { backgroundColor: '#F8B619', textColor: '#000000' } : {}) };
     });
   });
   const payee = clean(statement.payee?.name || statement.provider?.name || 'VDP').replace(/[^a-z0-9 _-]/gi, '').trim().slice(0, 70);

@@ -84,7 +84,6 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
         {logoutError && <div className="form-error" role="alert">{logoutError}</div>}
         {showSettings ? <Settings user={user} onBack={() => setShowSettings(false)} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /> : selectedDivision ? <DivisionWorkspace key={selectedDivision.id} division={selectedDivision} onBack={backToDivisions} onSessionExpired={onSessionExpired} /> : <>
           <section className="division-hero" aria-labelledby="division-title">
-            <span className="landing-compass-icon" aria-hidden="true"><Icon name="divisions" width="24" height="24" /></span>
             <span className="division-eyebrow">WELCOME BACK, {firstName.toUpperCase()}</span>
             <h1 id="division-title">Choose your division.</h1>
             <p>Every division, one place. Select a workspace to continue.</p>

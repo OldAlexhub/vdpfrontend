@@ -1,19 +1,48 @@
 :root {
-  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-  color: #172e3b;
-  background: #f7f9fb;
+  /* Big Star guide, pp. 9, 11 and 15. Arial is the approved Gilroy fallback. */
+  --brand-purple: #70408c;
+  --brand-gold: #f8b619;
+  --brand-red: #a42f25;
+  --brand-blue: #33459b;
+  --primary: var(--brand-purple);
+  --primary-hover: #58316f;
+  --primary-soft: #f4eff7;
+  --primary-border: #d9c7e4;
+  --accent: var(--brand-gold);
+  --ink: #000000;
+  --muted: #625b68;
+  --surface: #ffffff;
+  --canvas: #f7f6f8;
+  --surface-subtle: #f3f2f4;
+  --border: #e1dce5;
+  --border-strong: #b5abbc;
+  --danger: var(--brand-red);
+  --danger-soft: #fff2f0;
+  --warning-ink: #684500;
+  --warning-soft: #fff7df;
+  --warning-border: #e3ca87;
+  --info: var(--brand-blue);
+  --info-soft: #f0f3fc;
+  --shadow: 0 4px 20px #00000008;
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
-button, input { font: inherit; }
-button, a, input { -webkit-tap-highlight-color: transparent; outline-offset: 4px; }
+button, input, select, textarea { font: inherit; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; outline-offset: 4px; }
 button { cursor: pointer; transition: background .15s, border-color .15s; }
 button:disabled { cursor: wait; opacity: .65; }
-:focus-visible { outline: 3px solid #2b968a; }
+input, select, textarea { accent-color: var(--primary); }
+:focus-visible { outline: 3px solid var(--primary); }
 a { color: inherit; }
 h1, h2, h3, p { margin-top: 0; }
+h1, h2, h3, h4, h5, strong, b { font-weight: 700; }
+::selection { background: var(--accent); color: var(--ink); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

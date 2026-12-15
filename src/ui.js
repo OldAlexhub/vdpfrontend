@@ -1,3 +1,7 @@
+import compassLogo from './assets/compass-logo.svg';
+import transitLogo from './assets/transit-logo.png';
+import './Brand.css';
+
 export function Icon({ name, ...props }) {
   const paths = {
     chevron: <path d="m6 9 6 6 6-6" />,
@@ -24,11 +28,13 @@ export function Icon({ name, ...props }) {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name]}</svg>;
 }
 
-export function Brand({ light = false }) {
-  return <div className={'brand' + (light ? ' brand-light' : '')}>
-    <span className="brand-symbol" aria-hidden="true">
-      <svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="14" stroke="currentColor" strokeWidth="1.3" /><path d="m27 12-4 11-11 5 5-12 10-4Z" fill="currentColor" /><path d="m19 21 4 2-6-7 2 5Z" fill="var(--brand-cutout, #fff)" /></svg>
-    </span>
-    <span>Compass <strong>Finance</strong></span>
+export function Brand() {
+  return <div className="brand">
+    <img className="brand-logo" src={compassLogo} alt="Big Star Compass" width="382" height="102" />
+    <span className="brand-product">Finance</span>
   </div>;
+}
+
+export function StatementBrand() {
+  return <div className="statement-brand"><img src={transitLogo} alt="Big Star Transit" width="1534" height="490" /></div>;
 }
