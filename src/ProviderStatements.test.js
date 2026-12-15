@@ -22,6 +22,18 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+test('a pulled-back VDP closes when portal access refreshes', async () => {
+  const original = global.fetch.getMockImplementation(); let recalled = false;
+  global.fetch.mockImplementation(async (url, options) => recalled && url.endsWith('/statements') ? response({ statements: [] }) : original(url, options));
+  render(<ProviderStatements />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open statement' }));
+  await screen.findByRole('article', { name: 'Statement for Example Transit' });
+  recalled = true; fireEvent(window, new Event('focus'));
+  expect(await screen.findByText('Accounting pulled back this VDP.')).toBeInTheDocument();
+  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Approve VDP' })).not.toBeInTheDocument();
+});
+
 test('providers see released values, approve explicitly and ask a question tied to the statement aspect', async () => {
   render(<ProviderStatements />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open statement' }));

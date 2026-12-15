@@ -11,12 +11,24 @@ export default function ProviderStatements({ onSessionExpired }) {
   const statement = loaded?.releaseId === selectedId ? loaded.document : null;
   const [tab, setTab] = useState('vdps'), [revision, setRevision] = useState(0), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false), [question, setQuestion] = useState({ aspect: 'Service', subject: '', message: '' }), [history, setHistory] = useState(false);
+  const [notice, setNotice] = useState('');
   useEffect(() => {
-    const controller = new AbortController();
-    const load = () => api('/provider/statements', { signal: controller.signal }).then(data => { if (!controller.signal.aborted) setStatements(data.statements); }).catch(failure => { if (!controller.signal.aborted) { if (failure.status === 401) onSessionExpired?.(); else setError(failure.message); } });
+    const controller = new AbortController(); let loading = false;
+    const load = async () => {
+      if (loading || controller.signal.aborted) return; loading = true;
+      try { const data = await api('/provider/statements', { signal: controller.signal }); if (!controller.signal.aborted) setStatements(data.statements); }
+      catch (failure) { if (!controller.signal.aborted) { if (failure.status === 401) onSessionExpired?.(); else setError(failure.message); } }
+      finally { loading = false; }
+    };
     load(); const timer = setInterval(load, 30000);
-    return () => { controller.abort(); clearInterval(timer); };
+    window.addEventListener('focus', load);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', load); };
   }, [revision, onSessionExpired]);
+  useEffect(() => {
+    if (selectedId && statements && !statements.some(row => row.id === selectedId)) {
+      setSelectedId(''); setLoaded(null); setNotice('Accounting pulled back this VDP.');
+    }
+  }, [selectedId, statements]);
   useEffect(() => {
     setLoaded(null); setError(''); setAsking(false);
     if (!selectedId) return;
@@ -40,6 +52,7 @@ export default function ProviderStatements({ onSessionExpired }) {
   return <section className="vdp-workspace provider-vdp-workspace" aria-label="Your VDP statements"><h2>Your VDP statements</h2>
     <div className="vdp-tabs" role="group" aria-label="Provider workspace sections"><button aria-pressed={tab === 'vdps'} onClick={() => setTab('vdps')}>Statements</button><button aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>Questions & answers</button></div>
     {error && <p role="alert" className="form-error">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
     {tab === 'questions' ? <StatementQuestions base="/provider" provider revision={revision} onSessionExpired={onSessionExpired} /> : selectedId ? <>
       <div className="vdp-toolbar"><button onClick={() => setSelectedId('')}>← All statements</button>{statement && <><button onClick={() => window.print()}>Print / Save PDF</button><button disabled={busy} onClick={() => setAsking(value => !value)}>Ask accounting a question</button>{!approval && !statement.superseded && !latestStatus?.superseded && <button className="statement-primary" disabled={busy} onClick={() => perform(() => api(`/provider/statements/${selectedId}/approve`, { method: 'POST', body: '{}' }))}>Approve VDP</button>}</>}</div>
       {statement ? <><div className="vdp-approval"><strong>{approval ? approval.method === 'automatic' ? 'Automatically approved' : 'Approved by provider' : statement.superseded || latestStatus?.superseded ? 'Replaced by a newer released version' : 'Awaiting your approval'}</strong><p>{approval ? `${new Date(approval.at).toLocaleString()}. ` : ''}Submission deadline: {statementDate(statement.cycle.submissionCloseDate)} (end of day, Eastern time). Unapproved statements auto-approve after this deadline, including when a question is open. Approval does not confirm payment.</p></div>

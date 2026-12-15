@@ -30,6 +30,33 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+test('one updating draft reloads changed content under the same ID without showing draft history', async () => {
+  const original = global.fetch.getMockImplementation(); let changed = false;
+  global.fetch.mockImplementation(async (url, options) => url.endsWith('/statements/draft') && changed
+    ? response({ ...document, contentHash: 'new-hash', totals: { ...document.totals, tollExpensesCents: 207 } }) : original(url, options));
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));
+  await screen.findByRole('article', { name: 'Statement for Example Transit' });
+  expect(screen.queryByText(/Saved versions/)).not.toBeInTheDocument();
+  changed = true; rows[0] = { ...rows[0], contentHash: 'new-hash', version: 2 };
+  fireEvent(window, new Event('focus'));
+  expect(await screen.findByText('$2.07')).toBeInTheDocument();
+});
+
+test('staff can pull back the pushed statement without deleting it', async () => {
+  rows[0] = { ...readyRow, review, status: 'released', release: { id: 'release', current: true } };
+  const original = global.fetch.getMockImplementation();
+  global.fetch.mockImplementation(async (url, options) => {
+    if (url.endsWith('/statement-releases/release/recall')) { rows[0] = { ...rows[0], status: 'reviewed', release: { ...rows[0].release, current: false, recall: { id: 'recall' } } }; return response({ id: 'recall' }); }
+    return original(url, options);
+  });
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open VDP' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Pull back from provider' }));
+  expect(await screen.findByText('VDP pulled back from the provider portal.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Pull back from provider' })).not.toBeInTheDocument());
+});
+
 test('opening and polling a Division 13 queue only reads saved results',async()=>{
   let clock=Date.now();jest.spyOn(Date,'now').mockImplementation(()=>clock);
   render(<StatementQueue division={division}/>);
