@@ -22,18 +22,19 @@ export default function ProviderPerformance({ onSessionExpired }) {
     return () => controller.abort();
   }, [query, retry, onSessionExpired]);
   const uber = data?.division.serviceType === 'uber';
-  return <section aria-label="Your performance"><h2>Performance</h2>
-    {error && <p role="alert">{error} <button onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
-    {!data && !error && <p role="status">Loading performance…</p>}
-    {data && <><form className="vdp-toolbar" onSubmit={event => { event.preventDefault(); setQuery({ profile: data.profile, ...dates }); }}>
+  return <section className="provider-performance" aria-label="Your performance"><div className="provider-section-heading"><h2>Performance</h2><p>Available throughout the cycle, before your VDP is released.</p></div>
+    {error && <p role="alert" className="form-error">{error} <button onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
+    {!data && !error && <p role="status" className="provider-empty">Loading performance…</p>}
+    {data && <><form className="vdp-toolbar provider-performance-filters" onSubmit={event => { event.preventDefault(); setQuery({ profile: data.profile, ...dates }); }}>
       {data.profiles.length > 1 && <label>Profile<select value={data.profile} onChange={event => setQuery({ profile: event.target.value })}>{data.profiles.map(row => <option key={row.key} value={row.key}>{row.divisionName}</option>)}</select></label>}
       <label>From<input type="date" required value={dates.from} onChange={event => setDates({ ...dates, from: event.target.value })} /></label>
-      <label>Through<input type="date" required value={dates.to} onChange={event => setDates({ ...dates, to: event.target.value })} /></label><button>Show performance</button>
-    </form><h3>{data.provider.name} · {data.division.name}</h3>
-    <div className="performance-metrics">{metrics(data.provider.summary, uber).map(([label, value, ratio]) => <div key={label}><span>{label}</span><strong>{ratio ? percent(value) : number(value)}</strong></div>)}</div>
-    {(uber ? Object.values(data.provider.summary?.uber?.missingInputs || {}).some(value => value > 0) : data.provider.summary?.otpMissingRecords > 0 || data.provider.summary?.otpEstimated) && <p>Partial metric coverage</p>}
-    <div className="warehouse-table-scroll"><table className="warehouse-table"><thead><tr><th>Operator</th>{metrics({}, uber).map(([label]) => <th key={label}>{label}</th>)}</tr></thead>
+      <label>Through<input type="date" required value={dates.to} onChange={event => setDates({ ...dates, to: event.target.value })} /></label><button className="provider-primary">Show performance</button>
+    </form><h3 className="provider-report-context">{data.provider.name} · {data.division.name}</h3>
+    <div className="provider-metrics">{metrics(data.provider.summary, uber).map(([label, value, ratio]) => <div key={label}><span>{label}</span><strong>{ratio ? percent(value) : number(value)}</strong></div>)}</div>
+    {(uber ? Object.values(data.provider.summary?.uber?.missingInputs || {}).some(value => value > 0) : data.provider.summary?.otpMissingRecords > 0 || data.provider.summary?.otpEstimated) && <p className="provider-coverage">Partial metric coverage</p>}
+    <div className="provider-table-heading"><h3>Operator performance</h3><span>{data.operators.length} operator{data.operators.length === 1 ? '' : 's'}</span></div>
+    <div className="warehouse-table-scroll provider-operator-table" role="region" aria-label="Operator performance details" tabIndex="0"><table className="warehouse-table"><thead><tr><th>Operator</th>{metrics({}, uber).map(([label]) => <th key={label}>{label}</th>)}</tr></thead>
       <tbody>{data.operators.map(row => <tr key={row.id}><th scope="row">{row.name}</th>{metrics(row.summary, uber).map(([label, value, ratio]) => <td key={label}>{ratio ? percent(value) : number(value)}</td>)}</tr>)}</tbody></table></div>
-    {!data.operators.length && <p>No reported activity for this period.</p>}</>}
+    {!data.operators.length && <p className="provider-empty">No reported activity for this period.</p>}</>}
   </section>;
 }

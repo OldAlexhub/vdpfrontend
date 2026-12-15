@@ -12,4 +12,6 @@ The shared palette and typography are in `src/index.css`, based on **Big Star Br
 
 `src/ui.js` and `src/Brand.css` keep the original logo proportions, white backgrounds and clear space. Login, staff and provider portals, contracting and statement layouts share these styles. Print rules preserve the Transit logo and retain the existing statement pagination controls.
 
+The provider workspace uses `src/ProviderPortal.css` for its profile header, purple/gold navigation, performance cards, date filters, operator table, responsive statement list and account settings. Performance remains available before any VDP is released. Released documents keep the Transit logo; the portal header and navigation are omitted from statement printing. Small screens use statement cards and a keyboard-scrollable operator table.
+
 This is a presentation change. Authentication, permissions, financial calculations, stored statement data, source imports and original contract/invoice templates are unchanged. All changes remain local for code review; publishing requires explicit approval.
