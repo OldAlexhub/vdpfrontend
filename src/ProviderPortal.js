@@ -18,7 +18,8 @@ export default function ProviderPortal({ user, onLogout, onSessionExpired, onUse
         <div className="provider-hero"><span className="division-eyebrow">YOUR PROVIDER WORKSPACE</span><h1>Welcome, {user.displayName}</h1><p>Your performance, statements and conversations with accounting.</p></div>
         {error && <p role="alert" className="form-error">{error}</p>}
         {!data && !error && <p role="status" className="provider-empty">Loading your profile…</p>}
-        {data && <>
+        {data && !data.profiles.length && <p role="status" className="provider-empty">Your account has no provider profile in an active division. Your existing statements and contracts are retained.</p>}
+        {data?.profiles.length > 0 && <>
           <ul className="provider-profiles" aria-label="Linked provider profiles">{data.profiles.map(row => <li key={`${row.division.id}:${row.provider.id}`}><Icon name="provider" /><div><strong>{row.provider.name}</strong><span>{row.division.name} · Provider {row.provider.providerNumber || 'number unavailable'}</span></div></li>)}</ul>
           <div className="provider-navigation" role="group" aria-label="Provider workspace"><button aria-pressed={section === 'performance'} onClick={() => setSection('performance')}><Icon name="divisions" />Performance</button><button aria-pressed={section === 'statements'} onClick={() => setSection('statements')}><Icon name="document" />VDP statements</button></div>
           {section === 'performance' ? <ProviderPerformance onSessionExpired={onSessionExpired} /> : <ProviderStatements onSessionExpired={onSessionExpired} />}

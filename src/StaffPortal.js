@@ -86,19 +86,19 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
           <section className="division-hero" aria-labelledby="division-title">
             <span className="division-eyebrow">WELCOME BACK, {firstName.toUpperCase()}</span>
             <h1 id="division-title">Choose your division.</h1>
-            <p>Every division, one place. Select a workspace to continue.</p>
+            <p>Select an available workspace to continue.</p>
           </section>
 
           <section className="division-directory" aria-label="Division directory">
             <div className="directory-toolbar">
-              <div className="directory-title"><h2>All divisions</h2>{directory.loaded && <span className="landing-division-count">{directory.divisions.length} available</span>}</div>
+              <div className="directory-title"><h2>Available divisions</h2>{directory.loaded && <span className="landing-division-count">{directory.divisions.length} available</span>}</div>
               <div className="directory-controls"><div className="division-search"><Icon name="search" width="19" height="19" /><label htmlFor="division-search" className="sr-only">Search divisions</label><input id="division-search" type="search" placeholder="Search by name or code" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <button onClick={() => setQuery('')} aria-label="Clear search"><Icon name="close" width="16" height="16" /></button>}</div><button className="refresh-divisions" onClick={directory.refresh} disabled={directory.refreshing} aria-label="Refresh divisions"><Icon name="refresh" width="18" height="18" />{directory.refreshing ? 'Refreshing' : 'Refresh'}</button></div>
             </div>
             {selectionNotice && <p className="directory-notice" role="status">{selectionNotice}</p>}
             {directory.error && <div className="directory-error" role="alert"><Icon name="refresh" /><div><strong>{directory.loaded ? 'The latest update is unavailable.' : 'The division directory is unavailable.'}</strong><p>{directory.loaded ? 'Showing the last loaded list. We will keep trying to refresh it.' : directory.error}</p></div><button onClick={directory.refresh} disabled={directory.refreshing}>Try again</button></div>}
             {!directory.loaded && directory.refreshing && <><p className="sr-only" role="status">Loading divisions…</p><div className="division-grid" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <div className="division-skeleton" key={index}><span /><span /><span /><span /></div>)}</div></>}
             {directory.loaded && visibleDivisions.length > 0 && <div className="division-grid">{visibleDivisions.map((division) => <DivisionCard key={division.id} division={division} onSelect={selectDivision} />)}</div>}
-            {directory.loaded && visibleDivisions.length === 0 && <div className="division-empty"><span className="division-empty-icon"><Icon name={directory.divisions.length ? 'search' : 'divisions'} width="30" height="30" /></span><h3>{directory.divisions.length ? 'No matching divisions' : 'No divisions reported yet'}</h3><p>{directory.divisions.length ? 'Try a different division name or code.' : 'New divisions will appear here automatically when they are added.'}</p>{directory.divisions.length > 0 && <button onClick={clearFilters}>Clear filters</button>}</div>}
+            {directory.loaded && visibleDivisions.length === 0 && <div className="division-empty"><span className="division-empty-icon"><Icon name={directory.divisions.length ? 'search' : 'divisions'} width="30" height="30" /></span><h3>{directory.divisions.length ? 'No matching divisions' : 'No divisions reported yet'}</h3><p>{directory.divisions.length ? 'Try a different division name or code.' : 'Enabled divisions will appear here when your account has access.'}</p>{directory.divisions.length > 0 && <button onClick={clearFilters}>Clear filters</button>}</div>}
             {directory.loaded && <div className="directory-results" role="status">Showing {visibleDivisions.length} of {directory.divisions.length} divisions</div>}
           </section>
         </>}
