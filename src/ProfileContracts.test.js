@@ -11,7 +11,7 @@ const response = (body, status = 200) => ({ ok: status < 400, status, json: asyn
 beforeEach(() => { global.fetch = jest.fn(async (url, options) => response(options.method === 'POST' ? { effectiveFrom: '2026-12-04' } : fixture)); });
 afterEach(() => jest.restoreAllMocks());
 
-test('provider Schedule A hours remain an agreement reference while Orion controls weekly statement targets', async () => {
+test('provider Schedule A hours remain an agreement reference while the Compass Monday master controls weekly statement targets', async () => {
   const provider = { ...owner, id: 'provider', key: 'provider:provider', type: 'provider' };
   const contractCore = { weeklyHours: 57.5, timezone: 'America/Chicago', routes: [{ route: '308', days: ['MON'], start: '06:00', end: '18:00' }] };
   const tuiSchedule = { ...schedule, tuiMode: 'tui', contractCore, tui: { enabled: true, method: 'review', tiers: [] } };
@@ -19,7 +19,7 @@ test('provider Schedule A hours remain an agreement reference while Orion contro
     : { ...fixture, owner: provider, owners: [provider], view: { ...fixture.view, operatorId: null, providerId: provider.id, schedules: [tuiSchedule] } }));
   render(<ProfileContracts division={division} kind="providers" id={provider.id} onSessionExpired={jest.fn()} />);
   expect(await screen.findByLabelText('Schedule A weekly hours reference')).toHaveValue(57.5);
-  expect(screen.getByText(/Changes apply from the following Monday/)).toBeInTheDocument();
+  expect(screen.getByText(/target stays fixed through Sunday/)).toBeInTheDocument();
   expect(screen.queryByLabelText('Contracted weekly core hours')).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Change note'), { target: { value: 'Keep entered agreement reference' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save provider version' }));
@@ -42,9 +42,9 @@ test('Division 13 tier table toggles TUI without changing rates, tiers, agreemen
   expect(screen.getByRole('table', { name: 'TUI tiers' })).toBeInTheDocument();
   expect(screen.getByLabelText('Tier 1 middle-mile fare')).toHaveValue('22.44');
   expect(screen.getByLabelText('Tier 2 middle-mile fare')).toHaveValue('24.09');
-  expect(screen.getByLabelText('Contracted weekly core hours')).toHaveValue(57.5);
+  expect(screen.getByLabelText('Schedule A weekly hours reference')).toHaveValue(57.5);
   expect(screen.getByLabelText('Contract route 1')).toHaveValue('308');
-  fireEvent.change(screen.getByLabelText('Contracted weekly core hours'), { target: { value: '55' } });
+  fireEvent.change(screen.getByLabelText('Schedule A weekly hours reference'), { target: { value: '55' } });
   fireEvent.change(screen.getByLabelText('Contract days 1'), { target: { value: 'mon tue wed thu fri' } });
   fireEvent.click(toggle);
   expect(toggle).not.toBeChecked();

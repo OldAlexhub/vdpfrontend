@@ -6,7 +6,7 @@ import ContractRoutePicker from './ContractRoutePicker';
 
 const methods = { hour: 'Per system utilization hour', trip: 'Per completed trip', distance: 'Trip mileage bands', 'online hour': 'Uber online-hour estimate', review: 'Contract rules need configuration' };
 
-export default function ProfileContractFields({ draft, setDraft, term, rateField, isSchedule, today, fuelBenchmarks, divisionId, on, onSessionExpired, preparing = false, routeOptions, onRefreshRoutes, orionTarget = false }) {
+export default function ProfileContractFields({ draft, setDraft, term, rateField, isSchedule, today, fuelBenchmarks, divisionId, on, onSessionExpired, preparing = false, routeOptions, onRefreshRoutes, orionTarget = false, compassTarget = false }) {
   const distanceTui = isSchedule && draft.terms.tuiMode === 'tui' && draft.terms.tui?.method === 'distance_bands';
   const rateRow = (rate, index) => <ContractRow key={index} label={rate.label}>
     <div className="contract-rate-value"><span aria-hidden="true">$</span><input aria-label={`Rate ${index + 1} amount`} inputMode="decimal" pattern="[0-9]{1,6}([.][0-9]{1,2})?" placeholder="Not set" value={rate.amount} onChange={(event) => rateField(index, 'amount', event.target.value)} /><span className="contract-rate-unit">/ {rate.unit}</span></div>
@@ -20,7 +20,7 @@ export default function ProfileContractFields({ draft, setDraft, term, rateField
     </ContractTable>
     {isSchedule && draft.terms.tuiMode === 'tui' && <TuiSettings value={draft.terms.tui} onChange={(value) => term('tui', value)} rules={draft.terms.rules} rates={draft.terms.rates} rateField={rateField} editBase lockStructure />}
     {isSchedule && preparing && routeOptions?.applicable ? <ContractRoutePicker options={routeOptions} value={draft.routeIds} onChange={routeIds => setDraft(previous => ({ ...previous, routeIds }))} onRefresh={onRefreshRoutes} />
-      : isSchedule && !preparing && draft.terms.tuiMode === 'tui' && !draft.terms.uberStandards && draft.terms.rules.model !== 'online hour' && <ContractCoreSettings value={draft.terms.contractCore} onChange={value => term('contractCore', value)} orionTarget={orionTarget} />}
+      : isSchedule && !preparing && draft.terms.tuiMode === 'tui' && !draft.terms.uberStandards && draft.terms.rules.model !== 'online hour' && <ContractCoreSettings value={draft.terms.contractCore} onChange={value => term('contractCore', value)} orionTarget={orionTarget} compassTarget={compassTarget} />}
     {isSchedule && <details className="contract-extra"><summary>Fuel reimbursement <span>{draft.terms.fuel.mode === 'off' ? 'Off' : draft.terms.fuel.mode === 'trip' ? 'Per trip' : 'In-service mileage'}</span></summary>
       <FuelSettings compact value={draft.terms.fuel} onChange={(value) => term('fuel', value)} benchmarks={fuelBenchmarks} divisionId={divisionId} on={on} onSessionExpired={onSessionExpired} />
     </details>}

@@ -18,7 +18,7 @@ export const contractDraft = (document, today, on = today, lockStructure = true)
       rates: (document.rates || []).map((rate) => ({ label: rate.label, role: rate.role || 'reference', unit: rate.unit, amount: rate.amountCents === null ? '' : (rate.amountCents / 100).toFixed(2) })),
       ...(document.uberStandards ? { uberStandards: document.uberStandards.map(({ label, requirement }) => ({ label, requirement })) } : {}) } });
 
-export default function EngineVersions({ document, kind, divisionId, providerId = null, operatorId = null, today, on, onSaved, onSessionExpired, fuelBenchmarks = [], lockStructure = false }) {
+export default function EngineVersions({ document, kind, divisionId, divisionCode, providerId = null, operatorId = null, today, on, onSaved, onSessionExpired, fuelBenchmarks = [], lockStructure = false }) {
   const can = usePermissions(), editable = can('engines.edit') || (lockStructure && can('contracts.edit'));
   const initialDraft = () => contractDraft(document, today, on, lockStructure);
   const [draft, setDraft] = useState(initialDraft);
@@ -50,7 +50,7 @@ export default function EngineVersions({ document, kind, divisionId, providerId 
       <p>{(providerId || operatorId) ? 'Save a dedicated version for this payee. Their rates stay separate from division defaults.' : 'These settings are the division defaults. Providers can have their own signed-contract terms.'} Choose when the version starts; earlier dates retain their existing terms.</p></>}
       
       <fieldset disabled={saving || !editable}>
-        {lockStructure ? <ProfileContractFields draft={draft} setDraft={setDraft} term={term} rateField={rateField} isSchedule={isSchedule} today={today} fuelBenchmarks={fuelBenchmarks} divisionId={divisionId} on={on} onSessionExpired={onSessionExpired} orionTarget={!!providerId && !operatorId} /> : <>
+        {lockStructure ? <ProfileContractFields draft={draft} setDraft={setDraft} term={term} rateField={rateField} isSchedule={isSchedule} today={today} fuelBenchmarks={fuelBenchmarks} divisionId={divisionId} on={on} onSessionExpired={onSessionExpired} orionTarget={!!providerId && !operatorId} compassTarget={divisionCode === 'DIV_13'} /> : <>
         <div className="engine-edit-grid"><label>Effective from<input type="date" min={today} max="2100-12-31" required value={draft.effectiveFrom} onChange={(event) => setDraft({ ...draft, effectiveFrom: event.target.value })} /></label><label>Name<input required maxLength="160" value={draft.terms.name} onChange={(event) => term('name', event.target.value)} /></label></div>
         <p className="engine-editor-context">Copied from the terms shown for {on}. Any later scheduled version keeps its own start date. A save on an existing start date keeps the earlier copy in history.</p>
         {isSchedule && <>

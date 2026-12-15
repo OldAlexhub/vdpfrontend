@@ -4,6 +4,7 @@ import StatementAdjustments from './StatementAdjustments';
 import StatementLeases from './StatementLeases';
 import StatementFuel from './StatementFuel';
 import StatementGaps from './StatementGaps';
+import StatementHoursReconciliation from './StatementHoursReconciliation';
 import './Division13Statement.css';
 import { StatementBrand } from './ui';
 
@@ -43,6 +44,7 @@ export default function Division13Statement({ statement, date, money, showGapLis
     {statement.payeeTransition && <p className="statement-detail">{statement.payeeTransition.operatorName} operated independently before {statement.payeeTransition.providerName} service began on {date(statement.payeeTransition.effectiveFrom)}. This statement covers only the named recipient’s service.</p>}
     <div className="statement-money-grid">{[['Estimated Revenue', income(calculation)], ['Bonuses / credits', totals.creditsCents], ['Toll expenses', totals.tollExpensesCents], ['Lease deductions', totals.leaseCents], ['Reported deductions', totals.deductionsCents], [embedded ? 'Section subtotal' : released ? 'Released VDP amount' : calculation.status === 'ready' ? 'Calculated VDP amount' : 'Subtotal before gaps', released && !embedded ? statement.review?.amountCents : calculation.knownSubtotalCents]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong>{label === 'Toll expenses' && statement.financial?.tollCoverage?.status === 'partial' && <small className="statement-partial">Partial coverage</small>}{label === 'Estimated Revenue' && !calculation.incentiveComplete && calculation.tui && <small className="statement-partial">TUI pending</small>}</div>)}</div>
     <StatementOpportunity statement={statement} money={money} date={date} />
+    <StatementHoursReconciliation weekly={weekly} date={date} />
     <section className="statement-section"><h4>Weekly TUI and tier</h4><Table columns={['Week', 'Contracted hours', 'Holiday hours', 'Adjusted target', 'Actual TUI hours', 'TUI %', 'Tier', 'Completed trips', 'Estimated Revenue']}>
       {weekly.map(week => <tr key={week.from}><th>{date(week.from)}</th><td>{number(week.holiday?.originalHours ?? week.contractedHours)}</td><td>{week.holiday ? number(week.holiday.excludedHours) : '-'}</td><td>{number(week.contractedHours)}</td><td>{number(week.tui?.hours)}</td><td>{Number.isFinite(week.attainment) ? `${number(week.attainment * 100)}%` : 'Pending'}</td><td>{week.tier}</td><td>{number(week.summary.completedTrips, 0)}</td><td>{money(income(week.calculation))}</td></tr>)}
     </Table>{statement.holidayCalculation?.dates?.length > 0 && <p className="statement-detail">Holiday calculation: {statement.holidayCalculation.dates.map(date).join(', ')}.</p>}</section>

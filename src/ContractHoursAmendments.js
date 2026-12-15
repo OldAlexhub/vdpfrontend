@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from './api';
 import { usePermissions } from './Permissions';
 
-export default function ContractHoursAmendments({ divisionId, providerId, value, on, onSaved, onSessionExpired }) {
+export default function ContractHoursAmendments({ divisionId, divisionCode, providerId, value, on, onSaved, onSessionExpired }) {
   const can = usePermissions();
   const [editing, setEditing] = useState(false), [hours, setHours] = useState(''), [effectiveFrom, setEffectiveFrom] = useState(''), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -25,9 +25,9 @@ export default function ContractHoursAmendments({ divisionId, providerId, value,
     <div className="profile-contract-heading"><h4>Contracted weekly hours</h4>
       {can('contracts.edit') && !editing && <button type="button" onClick={() => { setHours(value.current?.weeklyHours ?? ''); setEditing(true); }}>Amend contracted hours</button>}
     </div>
-    <p className="contract-table-note">{value.current ? `${value.current.weeklyHours} hours / week from ${value.current.effectiveFrom}` : `Orion weekly targets apply as of ${on}.`}</p>
+    <p className="contract-table-note">{value.current ? `${value.current.weeklyHours} hours / week from ${value.current.effectiveFrom}` : divisionCode === 'DIV_13' ? 'Weekly targets use the Compass master at Monday midnight in the division timezone.' : `Orion weekly targets apply as of ${on}.`}</p>
     {editing && <form onSubmit={save}>
-      <p className="contract-table-note">Applies from the selected Monday until the next hours amendment. Earlier dates affect new VDP drafts only; saved versions stay unchanged.</p>
+      <p className="contract-table-note">Applies from the selected Monday until the next hours amendment. Current drafts recalculate; released and approved statements stay fixed. Differences from Compass remain flagged for review.</p>
       <fieldset disabled={busy}><div className="contract-hours-fields">
         <label>Weekly hours<input type="number" min="0" max="100000" step="0.01" required value={hours} onChange={event => setHours(event.target.value)} /></label>
         <label>Effective Monday<input type="date" min="2026-01-01" max="2100-12-31" required value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>

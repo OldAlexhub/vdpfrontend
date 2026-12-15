@@ -30,7 +30,7 @@ export default function SourceSyncSettings() {
         <tr><th scope="row">Schedule</th><td>6 p.m. and midnight (Eastern)</td></tr>
         <tr><th scope="row">Next reconciliation</th><td>{date(status.nextSyncAt)} (New York)</td></tr>
         <tr><th scope="row">Changed data feeds</th><td>{status.changed ?? 0}</td></tr>
-        <tr><th scope="row">New record versions</th><td>{status.newVersions ?? 0}</td></tr>
+        <tr><th scope="row">{status.retention === 'current_results' ? 'New cached results' : 'New record versions'}</th><td>{status.newVersions ?? 0}</td></tr>
         {!!status.failed && <tr><th scope="row">Feeds to retry</th><td>{status.failed}</td></tr>}
       </tbody></table>
       <button className="settings-primary" disabled={starting || status.running} onClick={sync}>{starting || status.running ? 'Syncing…' : 'Sync now'}</button>
