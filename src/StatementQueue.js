@@ -75,7 +75,8 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   useEffect(() => {
     if (!current?.id) return;
     const controller = new AbortController();
-    api(base + '/statements?' + new URLSearchParams({ cycleId, payeeId: current.payee.id, payeeType: current.payee.type }), { signal: controller.signal }).then(data => {
+    const [payeeType, payeeId] = payeeKey.split(':');
+    api(base + '/statements?' + new URLSearchParams({ cycleId, payeeId, payeeType }), { signal: controller.signal }).then(data => {
       if (!controller.signal.aborted) setHistory(data.statements.filter(row => row.cycle.id === cycleId && `${row.payee?.type || 'provider'}:${row.payee?.id || row.provider.id}` === payeeKey));
     }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
