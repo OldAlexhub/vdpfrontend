@@ -18,6 +18,10 @@ const approvalLabel = row => row.release?.recall ? 'Pulled back from provider' :
 const syncResult = run => run.errors.length ? 'Sync finished with errors. Previous VDPs were retained where data could not be refreshed.'
   : run.changed ? `Sync complete. ${run.changed === 1 ? '1 VDP updated' : `${run.changed} VDPs updated`}.`
     : 'Sync complete. No changes found in the warehouse.';
+const runProgress = run => run?.queued ? (run.kind === 'holiday' ? 'Holiday calculation queued behind the current calculation…' : 'Sync queued…')
+  : run?.kind === 'holiday' ? run.phase === 'preparing' ? 'Loading stored cycle data…'
+    : `Calculating holidays ${run.processed} / ${run.total}${run.currentPayee ? ` · ${run.currentPayee}` : ''}…`
+    : run?.phase === 'pivit' ? 'Refreshing Pivit…' : run?.refreshing ? 'Syncing data…' : `Calculating ${run?.processed || 0} / ${run?.total || 0}…`;
 
 export default function StatementQueue({ division, onSessionExpired, onResolve }) {
   const can = usePermissions(), base = `/staff/divisions/${encodeURIComponent(division.id)}`;
@@ -115,7 +119,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     } catch (failure) { if (failure.status === 401) requestError.current?.(); else setError(failure.message); }
     finally { setBusy(false); setRevision(value => value + 1); }
   }
-  const syncing = !!(syncRequest?.base === base && syncRequest?.cycleId === cycleId) || !!(queue?.run?.running && queue.run.refreshing);
+  const syncing = !!(syncRequest?.base === base && syncRequest?.cycleId === cycleId) || !!(queue?.run?.running && (queue.run.refreshing || queue.run.kind === 'holiday'));
   const routeTo = (destination, record) => onResolve?.({ destination, payee: current.payee, cycle: current.cycle, ...(record ? { record } : {}) });
   return <section className="vdp-workspace" aria-label="VDP accounting workspace">
     <header className="vdp-heading"><div><h2>Statements</h2></div></header>
@@ -126,7 +130,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         <label>Pay cycle<select value={cycleId} onChange={event => setSelection(previous => ({ ...previous, cycleId: event.target.value, payeeKey: '' }))}><option value="">Choose a completed cycle</option>{options?.cycles.slice().reverse().map(row => <option key={row.id} value={row.id}>{statementDate(row.startDate)} – {statementDate(row.endDate)}</option>)}</select></label>
         {canGenerate && !current && <button disabled={busy || !cycleId || syncing} onClick={() => refreshSource()}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
         {canGenerate && division.code === 'DIV_13' && <button disabled={busy || !options?.cycles.some(row => row.id === cycleId) || syncing} onClick={() => setHolidayOpen(true)}>Holiday calculation</button>}
-        {syncing ? <span role="status">{queue?.run?.kind === 'holiday' ? `Calculating holidays ${queue.run.processed} / ${queue.run.total}…` : queue?.run?.queued ? 'Sync queued…' : queue?.run?.phase === 'pivit' ? 'Refreshing Pivit…' : 'Syncing data…'}</span> : queue?.run?.running ? <span role="status">Calculating {queue.run.processed} / {queue.run.total}…</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
+        {syncing || queue?.run?.running ? <span role="status">{runProgress(queue?.run)}</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
       </div>
       {holidayOpen && <HolidayCalculation base={base} cycle={options.cycles.find(row => row.id === cycleId)} onClose={() => setHolidayOpen(false)} onSessionExpired={onSessionExpired} onSubmitted={result => {
         setHolidayOpen(false); setNotice('Holiday dates saved. Recalculating the cycle for all providers.');

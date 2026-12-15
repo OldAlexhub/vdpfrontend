@@ -30,6 +30,20 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+test.each([
+  [{ queued: true, phase: 'preparing' }, 'Holiday calculation queued behind the current calculation…'],
+  [{ queued: false, phase: 'preparing' }, 'Loading stored cycle data…'],
+  [{ queued: false, phase: 'calculating', currentPayee: 'Example Transit' }, 'Calculating holidays 1 / 3 · Example Transit…'],
+])('holiday progress is visible after reopening and prevents duplicate submissions (%j)', async (progress, message) => {
+  const original = global.fetch.getMockImplementation();
+  global.fetch.mockImplementation(async (url, options) => url.includes('statement-queue')
+    ? response({ rows, run: { id: 'holiday-run', kind: 'holiday', running: true, processed: 1, total: 3, errors: [], ...progress } }) : original(url, options));
+  render(<StatementQueue division={division} />);
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Holiday calculation' })).toBeDisabled();
+  expect(screen.getByRole('table', { name: 'VDP review queue' })).toBeInTheDocument();
+});
+
 test('Holiday calculation submits the chosen dates for the cycle and keeps the queue visible', async () => {
   const original = global.fetch.getMockImplementation();
   global.fetch.mockImplementation(async (url, options) => {
