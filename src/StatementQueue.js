@@ -6,8 +6,9 @@ import StatementDocument, { statementDate, statementMoney } from './StatementDoc
 import StatementQuestions from './StatementQuestions';
 import './Statements.css';
 import './StatementWorkflow.css';
+import HolidayCalculation from './HolidayCalculation';
 
-const labels = { needs_refresh: 'Hours amended', needs_data: 'Needs data', ready: 'Ready for review', reviewed: 'Reviewed', released: 'With provider', approved: 'Approved' };
+const labels = { needs_refresh: 'Calculation changed', needs_data: 'Needs data', ready: 'Ready for review', reviewed: 'Reviewed', released: 'With provider', approved: 'Approved' };
 const statusLabel = (row, division) => division.code === 'DIV_13' && row.status === 'needs_data' && row.readiness.gaps.length
   && row.readiness.gaps.every(gap => gap.code === 'tui_attendance' && gap.records?.length && gap.records.every(record => record.issueKind === 'pivit_timing_import'))
   ? 'Awaiting Pivit refresh' : labels[row.status];
@@ -27,6 +28,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const [filter, setFilter] = useState('all'), [search, setSearch] = useState('');
   const [history, setHistory] = useState([]), [historyId, setHistoryId] = useState('');
   const [syncRequest, setSyncRequest] = useState(null);
+  const [holidayOpen, setHolidayOpen] = useState(false);
   const canGenerate = can('statements.edit') || can('statements.review');
   const { cycleId = '', year = '', payeeKey = '' } = selection;
   const activeCycle = useRef(''); activeCycle.current = `${base}:${cycleId}`;
@@ -34,15 +36,15 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   useEffect(() => { try { sessionStorage.setItem(memoryKey(division.id), JSON.stringify(selection)); } catch { /* Optional selector memory. */ } }, [selection, division.id]);
   useEffect(() => {
     const controller = new AbortController(); setOptions(null);
-    api(`${base}/statement-options${year ? `?year=${encodeURIComponent(year)}` : ''}`, { signal: controller.signal }).then(data => {
+    api(`${base}/statement-options?${new URLSearchParams({ view: 'queue', ...(year ? { year } : {}) })}`, { signal: controller.signal }).then(data => {
       if (controller.signal.aborted) return;
       setOptions(data); setSelection(previous => ({ ...previous, cycleId: data.cycles.some(row => row.id === previous.cycleId) ? previous.cycleId : data.cycles.at(-1)?.id || '' }));
     }).catch(failure => { if (!controller.signal.aborted) { if (failure.status === 401) requestError.current?.(); else setError(failure.message); } });
     return () => controller.abort();
   }, [base, year]);
-  useEffect(() => { setQueue(null); setSelected([]); setNotice(''); setSyncRequest(null); }, [base, cycleId]);
+  useEffect(() => { setQueue(null); setSelected([]); setNotice(''); setSyncRequest(null); setHolidayOpen(false); }, [base, cycleId]);
   useEffect(() => {
-    if (!cycleId || !options?.cycles.some(row => row.id === cycleId)) return;
+    if (!/^VDP-\d{4}-\d{2}-\d{2}$/.test(cycleId)) return;
     let disposed = false, timer, inFlight = false;
     const controller = new AbortController(); setError('');
     async function load() {
@@ -58,7 +60,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     const onFocus = () => { if (window.document.visibilityState !== 'hidden') { clearTimeout(timer); load(); } };
     window.addEventListener('focus', onFocus);
     return () => { disposed = true; clearTimeout(timer); controller.abort(); window.removeEventListener('focus', onFocus); };
-  }, [base, cycleId, options, revision, canGenerate, division.code]);
+  }, [base, cycleId, revision]);
   useEffect(() => {
     if (!syncRequest || syncRequest.base !== base || syncRequest.cycleId !== cycleId || !queue) return;
     if (!queue.run) {
@@ -66,14 +68,14 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     }
     const result = queue.run.id === syncRequest.id ? queue.run : queue.run.completed?.find(run => run.id === syncRequest.id);
     if (!result || result.running) return;
-    setNotice(syncResult(result)); setSyncRequest(null);
+    setNotice(syncRequest.kind === 'holiday' ? result.errors.length ? 'Holiday calculation finished with errors. Previous VDPs were retained where recalculation failed.' : 'Holiday calculation complete. Provider drafts are updated.' : syncResult(result)); setSyncRequest(null);
   }, [base, cycleId, queue, syncRequest]);
   const rows = queue?.rows || [], current = rows.find(row => `${row.payee.type}:${row.payee.id}` === payeeKey);
   useEffect(() => { setHistoryId(''); setHistory([]); }, [cycleId, payeeKey]);
   useEffect(() => {
     if (!current?.id) return;
     const controller = new AbortController();
-    api(base + '/statements', { signal: controller.signal }).then(data => {
+    api(base + '/statements?' + new URLSearchParams({ cycleId, payeeId: current.payee.id, payeeType: current.payee.type }), { signal: controller.signal }).then(data => {
       if (!controller.signal.aborted) setHistory(data.statements.filter(row => row.cycle.id === cycleId && `${row.payee?.type || 'provider'}:${row.payee?.id || row.provider.id}` === payeeKey));
     }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
@@ -122,8 +124,14 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       <div className="vdp-toolbar"><label>Year<select value={year || options?.asOf.slice(0, 4) || ''} onChange={event => setSelection({ year: event.target.value, cycleId: '', payeeKey: '' })}>{options ? Array.from({ length: Number(options.asOf.slice(0, 4)) - 2025 }, (_, index) => String(2026 + index)).map(value => <option key={value}>{value}</option>) : <option>Loading…</option>}</select></label>
         <label>Pay cycle<select value={cycleId} onChange={event => setSelection(previous => ({ ...previous, cycleId: event.target.value, payeeKey: '' }))}><option value="">Choose a completed cycle</option>{options?.cycles.slice().reverse().map(row => <option key={row.id} value={row.id}>{statementDate(row.startDate)} – {statementDate(row.endDate)}</option>)}</select></label>
         {canGenerate && !current && <button disabled={busy || !cycleId || syncing} onClick={() => refreshSource()}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
-        {syncing ? <span role="status">{queue?.run?.queued ? 'Sync queued…' : queue?.run?.phase === 'pivit' ? 'Refreshing Pivit…' : 'Syncing data…'}</span> : queue?.run?.running ? <span role="status">Calculating {queue.run.processed} / {queue.run.total}…</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
+        {canGenerate && division.code === 'DIV_13' && <button disabled={busy || !options?.cycles.some(row => row.id === cycleId) || syncing} onClick={() => setHolidayOpen(true)}>Holiday calculation</button>}
+        {syncing ? <span role="status">{queue?.run?.kind === 'holiday' ? `Calculating holidays ${queue.run.processed} / ${queue.run.total}…` : queue?.run?.queued ? 'Sync queued…' : queue?.run?.phase === 'pivit' ? 'Refreshing Pivit…' : 'Syncing data…'}</span> : queue?.run?.running ? <span role="status">Calculating {queue.run.processed} / {queue.run.total}…</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
       </div>
+      {holidayOpen && <HolidayCalculation base={base} cycle={options.cycles.find(row => row.id === cycleId)} onClose={() => setHolidayOpen(false)} onSessionExpired={onSessionExpired} onSubmitted={result => {
+        setHolidayOpen(false); setNotice('Holiday dates saved. Recalculating the cycle for all providers.');
+        setSyncRequest({ base, cycleId, id: result.run.id, kind: 'holiday' });
+        setQueue(previous => previous ? { ...previous, run: result.run } : previous); setRevision(value => value + 1);
+      }} />}
       {queue?.run?.errors.map((row, index) => <p className="form-error" key={index}>{row.payee?.name ? `${row.payee.name}: ` : ''}{row.message}</p>)}
       {options && !options.cycles.length && <p>No completed cycles are available in this year.</p>}
       {!queue && cycleId && <p role="status">Loading automatic VDPs…</p>}
@@ -135,6 +143,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         <button disabled={!document} onClick={() => window.print()}>Print / Save PDF</button></div>
         {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator - Internal statement</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
         {current.hoursChanged && <p role="status">Contracted hours changed. Sync this VDP to update the draft.</p>}
+        {current.holidaysChanged && <p role="status">Holiday dates changed. This draft needs recalculation.</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
         {current.release && <p className="vdp-subtle">{approvalLabel(current)}{current.release.approval ? ` · ${new Date(current.release.approval.at).toLocaleString()}` : ''}</p>}
         {history.some(row => row.status === 'released') && <details className="vdp-history"><summary>Released statements</summary><div className="vdp-toolbar">{history.filter(row => row.status === 'released').map(row => <button key={row.id} aria-pressed={(historyId || current.id) === row.id} onClick={() => setHistoryId(row.id)}>v{row.version} · {new Date(row.createdAt).toLocaleString()}{row.id === current.id ? ' · Current' : ''}</button>)}</div></details>}

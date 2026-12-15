@@ -4,6 +4,7 @@ import StatementLeases from './StatementLeases';
 import React from 'react';
 import StatementFuel from './StatementFuel';
 import StatementSchedule from './StatementSchedule';
+import Division13Statement from './Division13Statement';
 
 export const statementMoney = (cents) => Number.isSafeInteger(cents) ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100) : 'Pending';
 export const statementDate = (date) => date ? new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
@@ -22,6 +23,7 @@ function ActivityTable({ rows, uber, daily = false, calculated = false, tui = fa
 }
 
 export default function StatementDocument({ statement, showReview = true, showGapList = true }) {
+  if (statement.division.code === 'DIV_13' && statement.calculation?.version >= 14) return <Division13Statement statement={statement} date={statementDate} money={statementMoney} showGapList={showReview && showGapList} />;
   const { division, provider, cycle, totals, weekly, operators, daily, adjustments } = statement;
   const uber = division.serviceType === 'uber';
   const calculation = statement.calculation;

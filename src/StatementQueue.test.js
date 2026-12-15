@@ -22,13 +22,32 @@ beforeEach(() => {
     if (url.includes('statement-queue')) return response({ rows: clone(rows), run: { running: false, errors: [] } });
     if (url.endsWith('statement-reviews')) { rows[0] = { ...rows[0], review, status: 'reviewed' }; return response(review, 201); }
     if (url.endsWith('statement-releases')) { rows[0] = { ...rows[0], status: 'released', release: { current: true, at: review.at } }; return response({ releases: [] }, 201); }
-    if (url.endsWith('/statements')) return response({ statements: [document] });
+    if (url.includes('/statements?')) return response({ statements: [document] });
     if (url.endsWith('/statements/draft')) return response(document);
     if (url.endsWith('/statement-questions')) return response({ questions: [] });
     throw new Error('Unexpected fixture route ' + url);
   });
 });
 afterEach(() => jest.restoreAllMocks());
+
+test('Holiday calculation submits the chosen dates for the cycle and keeps the queue visible', async () => {
+  const original = global.fetch.getMockImplementation();
+  global.fetch.mockImplementation(async (url, options) => {
+    if (url.includes('/statement-holidays')) return response(options.method === 'POST' ? { holiday: { id: 'holiday' }, run: { id: 'holiday-run', kind: 'holiday', running: true, processed: 0, total: 1, errors: [] } } : { id: null, dates: [] });
+    return original(url, options);
+  });
+  render(<StatementQueue division={division} />);
+  const button = await screen.findByRole('button', { name: 'Holiday calculation' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Thu, Nov 26' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Fri, Nov 27' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(global.fetch.mock.calls.some(([url, options]) => url.endsWith('/statement-holidays') && options.method === 'POST')).toBe(true));
+  const sent = global.fetch.mock.calls.find(([url, options]) => url.endsWith('/statement-holidays') && options.method === 'POST');
+  expect(JSON.parse(sent[1].body)).toEqual({ cycleId: cycle.id, expectedId: null, dates: ['2026-11-26', '2026-11-27'] });
+  expect(screen.getByRole('table', { name: 'VDP review queue' })).toBeInTheDocument();
+});
 
 test('one updating draft reloads changed content under the same ID without showing draft history', async () => {
   const original = global.fetch.getMockImplementation(); let changed = false;
