@@ -77,7 +77,9 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     }
     const result = queue.run.id === syncRequest.id ? queue.run : queue.run.completed?.find(run => run.id === syncRequest.id);
     if (!result || result.running) return;
-    setNotice(syncRequest.kind === 'holiday' ? holidayResult(result) : syncResult(result)); setSyncRequest(null);
+    setNotice(syncRequest.kind === 'holiday' ? holidayResult(result) : syncRequest.kind === 'hours'
+      ? result.errors.length ? 'Hours correction saved. Recalculation needs attention.' : 'Contracted hours updated.' : syncResult(result));
+    setSyncRequest(null);
   }, [base, cycleId, queue, syncRequest]);
   const rows = queue?.rows || [], current = rows.find(row => `${row.payee.type}:${row.payee.id}` === payeeKey);
   useEffect(() => { setHistoryId(''); setHistory([]); }, [cycleId, payeeKey]);
@@ -124,7 +126,16 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     } catch (failure) { if (failure.status === 401) requestError.current?.(); else setError(failure.message); }
     finally { setBusy(false); setRevision(value => value + 1); }
   }
-  const syncing = !!(syncRequest?.base === base && syncRequest?.cycleId === cycleId) || !!(queue?.run?.running && (queue.run.refreshing || queue.run.kind === 'holiday'));
+  async function correctHours(input) {
+    const result = await api(`${base}/statement-hours-corrections`, {
+      method: 'POST', body: JSON.stringify({ ...input, statementId: document.id, contentHash: document.contentHash }),
+    }).catch(failure => { if (failure.status === 401) requestError.current?.(); throw failure; });
+    setNotice('Hours correction saved. Recalculating this VDP.');
+    setSyncRequest({ base, cycleId, id: result.run.id, kind: 'hours' });
+    setQueue(previous => previous ? { ...previous, run: result.run } : previous);
+    setRevision(value => value + 1);
+  }
+  const syncing = !!(syncRequest?.base === base && syncRequest?.cycleId === cycleId) || !!(queue?.run?.running && (queue.run.refreshing || ['holiday', 'hours'].includes(queue.run.kind)));
   const routeTo = (destination, record) => onResolve?.({ destination, payee: current.payee, cycle: current.cycle, ...(record ? { record } : {}) });
   return <section className="vdp-workspace" aria-label="VDP accounting workspace">
     <header className="vdp-heading"><div><h2>Statements</h2></div></header>
@@ -155,14 +166,16 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {current.payeeTransition && <p className="vdp-subtle">{transitionLabel(current)}. Service remains with its dated recipient.</p>}
         {current.hoursChanged && <p role="status">Contracted hours changed. Sync this VDP to update the draft.</p>}
         {current.holidaysChanged && <p role="status">Holiday dates changed. This draft needs recalculation.</p>}
-        {current.compassHoursReview && <p className="statement-notice" role="status">Compass contracted hours need review. The dated amendment controls this statement; see the weekly comparison below.</p>}
+        {current.compassHoursReview && <p className="statement-notice" role="status">Compare the contracted hours with Compass below or download the discrepancy in Items to resolve.</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
         {current.release && <p className="vdp-subtle">{approvalLabel(current)}{current.release.approval ? ` · ${new Date(current.release.approval.at).toLocaleString()}` : ''}</p>}
         {history.some(row => row.status === 'released') && <details className="vdp-history"><summary>Released statements</summary><div className="vdp-toolbar">{history.filter(row => row.status === 'released').map(row => <button key={row.id} aria-pressed={(historyId || current.id) === row.id} onClick={() => setHistoryId(row.id)}>v{row.version} · {new Date(row.createdAt).toLocaleString()}{row.id === current.id ? ' · Current' : ''}</button>)}</div></details>}
         {showingHistory && <p className="statement-notice">Viewing saved v{document?.version}. Its figures stay unchanged. <button onClick={() => setHistoryId('')}>Back to current calculation</button></p>}
         {!showingHistory && !!current.readiness.gaps.length && <section className="vdp-gaps" aria-label="Items to resolve"><h3>Items to resolve</h3><StatementGaps gaps={current.readiness.gaps} divisionCode={division.code} statement={document?.id === current.id ? document : null} onResolve={routeTo} can={can} /></section>}
         {documentError && <p className="form-error" role="alert">{documentError}</p>}
-        {document && <StatementDocument statement={document} showGapList={showingHistory} />}
+        {document && <StatementDocument statement={document} showGapList={showingHistory}
+          onHoursCorrection={canGenerate && !showingHistory && !syncing && !queue?.run?.running && document.status === 'draft'
+            && current.id === document.id && current.contentHash === document.contentHash ? correctHours : undefined} />}
         {!!current.questionCount && document?.stream && <StatementQuestions base={base} stream={document.stream} canReply={can('statements.respond')} onRefreshCycle={canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} />}
       </> : queue && <><div className="vdp-toolbar"><label>Search providers<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label><label>Status<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All VDPs</option>{Object.entries(labels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}<option value="questions">Open questions</option></select></label>
         {can('statements.release') && <><button disabled={busy || !eligible.length} onClick={() => setSelected(eligible.map(row => row.id))}>Select all reviewed providers ({eligible.length})</button><button className="statement-primary" disabled={busy || syncing || !checked.length || !!queue.run?.running} onClick={() => push(checked)}>Push selected ({checked.length})</button></>}

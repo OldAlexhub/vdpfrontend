@@ -27,5 +27,9 @@
   .statement-operator-detail::details-content { display: contents; content-visibility: visible !important; }
 }
 .statement-recipient-section { margin-top: 2rem; border-top: 2px solid #70408c; padding-top: 1rem; }
+.vdp-hours-edit { margin-top: .3rem; }
+.vdp-hours-edit fieldset { display: grid; gap: .3rem; border: 0; margin: 0; padding: 0; }
+.vdp-hours-edit label { display: grid; gap: .2rem; }
+@media print { .vdp-hours-edit { display: none; } }
 .statement-recipient-section > .statement-document { border: 0; box-shadow: none; padding: 0; }
 @media print { .statement-recipient-section { break-before: page; } }

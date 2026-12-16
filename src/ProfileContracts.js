@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import EngineVersions from './EngineVersions';
 import ContractHoursAmendments from './ContractHoursAmendments';
+import { ContractCoreSummary } from './ContractCoreSettings';
 import './CalculationEngine.css';
 import './ProfileContracts.css';
 import { usePermissions } from './Permissions';
@@ -32,6 +33,12 @@ function ProfileContractEditor({ division, kind, id, ownerKey = '', onSessionExp
     <div className="profile-contract-heading"><h3>Schedule A & service agreement</h3><ContractBadge status={data?.status} /></div>
     {error ? <p className="form-error" role="alert">{error} <button onClick={() => setRevision((value) => value + 1)}>Try again</button></p> : !data ? <p role="status">Loading contract settings…</p> : data.group ? <p>This Big Star division record groups independent operators. Enter each operator’s Schedule A and service agreement on their profile. Each receives an individual statement.</p> : !data.owner ? <p>A provider assignment is needed before entering contract terms.</p> : <>
       <p className="profile-contract-owner">{data.owner.type === 'operator' ? `Individual contract and statement for ${data.owner.name}.` : `Provider contract: ${data.owner.name}. Operators use these terms.`}</p>
+      {data.compassWeek && <section className="contract-hours-amendments" aria-label="Compass Monday comparison">
+        <h4>Signed hours and Compass assignment</h4>
+        {data.signedSchedule ? <><p>Signed {data.signedSchedule.effectiveFrom} · {data.signedSchedule.weeklyHours} hours per week</p>
+          <details><summary>Signed route windows</summary><ContractCoreSummary value={data.signedSchedule} /></details></> : <p>No reviewed signed Schedule A covers the selected date.</p>}
+        <p>Compass week of {data.compassWeek.from} · {Number.isFinite(data.compassWeek.hours) ? `${data.compassWeek.hours} hours from the Monday master` : data.compassWeek.reason}</p>
+      </section>}
       {data.hoursAmendments && <ContractHoursAmendments key={`${data.owner.key}:${revision}:${view.on}`} divisionId={division.id} divisionCode={division.code} providerId={data.owner.id} value={data.hoursAmendments} on={view.on} onSaved={saved} onSessionExpired={onSessionExpired} />}
       {data.status?.code === 'not_required' && <p>No operations yet. Contract fields can be prepared in advance.</p>}
       {data.owners.length > 1 && <label>Contract owner<select value={data.owner.key} onChange={(event) => { setOwner(event.target.value); setScheduleId(''); }}>

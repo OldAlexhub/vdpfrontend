@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import StatementDocument from './StatementDocument';
 
 const week = { from: '2026-11-16', to: '2026-11-22', contractedHours: 40, attainment: .9, tier: '90% TUI tier', summary: { completedTrips: 1 }, tui: { records: 1, hours: 36 }, calculation: { estimatedCoreCents: 1690, earnedIncentiveCents: 130 } };
@@ -9,6 +9,19 @@ const statement = { division: { code: 'DIV_13' }, provider: { name: 'Example Tra
   calculation: { version: 14, status: 'ready', estimatedCoreCents: 1690, earnedIncentiveCents: 130, maximumTopUpCents: 260, incentiveComplete: true, knownSubtotalCents: 1820,
     lines: [{ date: week.from, operatorId: 'operator' }], gaps: [], tui: { rows: [{ operatorId: 'operator', date: week.from, hours: 36, route: '301' }] },
     tripDetailsComplete: true, tripDetails: [{ shortId: '12345', sourceId: 'private-full-database-identity', date: week.from, operatorId: 'operator', route: '301', miles: 3, band: '0-5 mi', tier: 90, coreCents: 1690, incentiveCents: 130 }] } };
+
+test('draft correction submits only contracted hours for the chosen recipient and week', async () => {
+  const save = jest.fn().mockResolvedValue({}), draft = { ...statement, payee: { type: 'provider', id: 'provider' } };
+  const { rerender } = render(<StatementDocument statement={draft} onHoursCorrection={save} />);
+  fireEvent.click(screen.getByRole('button', { name: /Edit contracted hours/ }));
+  const form = within(screen.getByRole('form', { name: /Contracted hours for week/ }));
+  fireEvent.change(form.getByLabelText('Contracted hours'), { target: { value: '42.5' } });
+  fireEvent.change(form.getByLabelText('Reason'), { target: { value: 'Verified signed change' } });
+  fireEvent.click(form.getByRole('button', { name: 'Save hours' }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ weekFrom: week.from, payeeType: 'provider', payeeId: 'provider', hours: 42.5, reason: 'Verified signed change', expectedCorrectionId: null }));
+  rerender(<StatementDocument statement={{ ...draft, status: 'released' }} onHoursCorrection={save} />);
+  expect(screen.queryByRole('button', { name: /Edit contracted hours/ })).not.toBeInTheDocument();
+});
 
 test('report shows the next TUI threshold and incremental opportunity, never the full database ID', () => {
   render(<StatementDocument statement={statement} />);

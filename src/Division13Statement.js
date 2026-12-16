@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import StatementOpportunity from './StatementOpportunity';
 import StatementAdjustments from './StatementAdjustments';
 import StatementLeases from './StatementLeases';
@@ -18,7 +18,36 @@ const clock = (value, timezone) => {
 function Table({ columns, children }) {
   return <div className="statement-table-scroll"><table className="statement-table"><thead><tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
-export default function Division13Statement({ statement, date, money, showGapList = true, embedded = false }) {
+function ContractedHoursCell({ week, save }) {
+  const amount = week.holiday?.originalHours ?? week.contractedHours;
+  const [editing, setEditing] = useState(false), [hours, setHours] = useState(''), [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false), [error, setError] = useState('');
+  async function submit(event) {
+    event.preventDefault();
+    setSaving(true); setError('');
+    try {
+      await save({ weekFrom: week.from, hours: hours === '' ? null : Number(hours), reason, expectedCorrectionId: week.commitment?.correction?.id || null });
+      setEditing(false);
+    } catch (failure) { setError(failure.message); }
+    finally { setSaving(false); }
+  }
+  return <td>{number(amount)}
+    {Number.isFinite(week.commitment?.correction?.hours) && <small className="statement-partial">Draft correction</small>}
+    {week.commitment?.source === 'compass_master' && Number.isFinite(amount) && <small className="statement-partial">Compass Monday assignment</small>}
+    {save && <div className="vdp-hours-edit">{editing ? <form onSubmit={submit} aria-label={`Contracted hours for week of ${week.from}`}>
+      <fieldset disabled={saving}>
+        <label>Contracted hours<input type="number" min="0" max="100000" step="0.01" value={hours} onChange={event => setHours(event.target.value)} /></label>
+        {week.commitment?.correction && <button type="button" onClick={() => setHours('')}>Restore signed or amended hours</button>}
+        {hours === '' && <small>Saving a blank removes the draft correction.</small>}
+        <label>Reason<input required maxLength="500" value={reason} onChange={event => setReason(event.target.value)} /></label>
+        <button type="submit" disabled={hours === '' && !week.commitment?.correction}>Save hours</button><button type="button" onClick={() => setEditing(false)}>Cancel</button>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+    </form> : <button type="button" aria-label={`Edit contracted hours for week of ${week.from}`} onClick={() => { setHours(amount ?? ''); setReason(''); setEditing(true); }}>Edit hours</button>}</div>}
+  </td>;
+}
+
+export default function Division13Statement({ statement, date, money, showGapList = true, embedded = false, onHoursCorrection }) {
   const report = useRef(null);
   useEffect(() => {
     let closed = [];
@@ -36,7 +65,7 @@ export default function Division13Statement({ statement, date, money, showGapLis
     <p>{date(cycle.startDate)} – {date(cycle.endDate)} · {released ? `Released VDP · v${statement.version}` : 'Current draft'}</p>
     <p className="statement-detail">One VDP, reconciled from the warehouse transition on {date(statement.payeeTransition.effectiveFrom)}. Each recipient’s service, terms and adjustments appear in its dated section.</p>
     <div className="statement-money-grid">{[['Estimated Revenue', income(calculation)], ['Bonuses / credits', totals.creditsCents], ['Toll expenses', totals.tollExpensesCents], ['Lease deductions', totals.leaseCents], ['Reported deductions', totals.deductionsCents], [released ? 'Released VDP amount' : calculation.status === 'ready' ? 'Calculated VDP amount' : 'Subtotal before gaps', released ? statement.review?.amountCents : calculation.knownSubtotalCents]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong>{label === 'Toll expenses' && statement.financial?.tollCoverage?.status === 'partial' && <small className="statement-partial">Partial coverage</small>}</div>)}</div>
-    {statement.recipientSections.map(section => <section className="statement-recipient-section" key={`${section.payee.type}:${section.payee.id}`}><h3>{section.payee.name} · {section.payee.type === 'operator' ? 'Independent operator' : 'Provider'}</h3><p>{date(section.servicePeriod.from)} – {date(section.servicePeriod.to)}</p><Division13Statement statement={{ ...section, status: statement.status, payeeTransition: null }} date={date} money={money} showGapList={showGapList} embedded /></section>)}
+    {statement.recipientSections.map(section => <section className="statement-recipient-section" key={`${section.payee.type}:${section.payee.id}`}><h3>{section.payee.name} · {section.payee.type === 'operator' ? 'Independent operator' : 'Provider'}</h3><p>{date(section.servicePeriod.from)} – {date(section.servicePeriod.to)}</p><Division13Statement statement={{ ...section, status: statement.status, payeeTransition: null }} date={date} money={money} showGapList={showGapList} onHoursCorrection={onHoursCorrection} embedded /></section>)}
   </article>;
   return <article ref={report} className="statement-document division13-report" aria-label={`Statement for ${provider.name}`}>
     {!embedded && <header className="statement-masthead"><div><div className="statement-eyebrow">DIVISION 13 / VENDOR STATEMENT</div><h2>Vendor pay cycle</h2><h3>{provider.name}</h3></div><div className="statement-identity"><StatementBrand /><span className="statement-draft">{released ? `Released VDP · v${statement.version}` : 'Current draft'}</span></div></header>}
@@ -46,7 +75,7 @@ export default function Division13Statement({ statement, date, money, showGapLis
     <StatementOpportunity statement={statement} money={money} date={date} />
     <StatementHoursReconciliation weekly={weekly} date={date} />
     <section className="statement-section"><h4>Weekly TUI and tier</h4><Table columns={['Week', 'Contracted hours', 'Holiday hours', 'Adjusted target', 'Actual TUI hours', 'TUI %', 'Tier', 'Completed trips', 'Estimated Revenue']}>
-      {weekly.map(week => <tr key={week.from}><th>{date(week.from)}</th><td>{number(week.holiday?.originalHours ?? week.contractedHours)}</td><td>{week.holiday ? number(week.holiday.excludedHours) : '-'}</td><td>{number(week.contractedHours)}</td><td>{number(week.tui?.hours)}</td><td>{Number.isFinite(week.attainment) ? `${number(week.attainment * 100)}%` : 'Pending'}</td><td>{week.tier}</td><td>{number(week.summary.completedTrips, 0)}</td><td>{money(income(week.calculation))}</td></tr>)}
+      {weekly.map(week => <tr key={week.from}><th>{date(week.from)}</th><ContractedHoursCell week={week} save={onHoursCorrection && !released ? input => onHoursCorrection({ ...input, payeeType: statement.payee?.type || 'provider', payeeId: statement.payee?.id || provider.id }) : null} /><td>{week.holiday ? number(week.holiday.excludedHours) : '-'}</td><td>{number(week.contractedHours)}</td><td>{number(week.tui?.hours)}</td><td>{Number.isFinite(week.attainment) ? `${number(week.attainment * 100)}%` : 'Pending'}</td><td>{week.tier}</td><td>{number(week.summary.completedTrips, 0)}</td><td>{money(income(week.calculation))}</td></tr>)}
     </Table>{statement.holidayCalculation?.dates?.length > 0 && <p className="statement-detail">Holiday calculation: {statement.holidayCalculation.dates.map(date).join(', ')}.</p>}</section>
     <StatementAdjustments divisionCode={division.code} adjustments={statement.adjustments} financial={statement.financial} date={date} money={money} />
     <StatementLeases lease={calculation.lease} money={money} date={date} />
