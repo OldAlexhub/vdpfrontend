@@ -1,14 +1,16 @@
 import StatementGaps from './StatementGaps';
 import { usePermissions } from './Permissions';
-import { ContractBadge } from './ProfileContracts';
-import { useEffect, useRef, useState } from 'react';
+import ContractBadge from './ContractBadge';
+import ScreenBoundary from './ScreenBoundary';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { Icon } from './ui';
-import CalculationEngine from './CalculationEngine';
-import Contracting from './Contracting';
-import Statements from './StatementQueue';
-import Invoicing from './Invoicing';
 import './DivisionWorkspace.css';
+
+const CalculationEngine = lazy(() => import('./CalculationEngine'));
+const Contracting = lazy(() => import('./Contracting'));
+const StatementQueue = lazy(() => import('./StatementQueue'));
+const Invoicing = lazy(() => import('./Invoicing'));
 
 const count = (value) => value == null ? '—' : value.toLocaleString();
 const percent = (value) => value == null ? '—' : `${(value * 100).toFixed(1)}%`;
@@ -253,7 +255,8 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
     </aside>
     <div className="workspace-content">
       <div className="division-detail-heading"><div><div className="section-kicker">{division.code.replaceAll('_', ' ')} / DIVISION WORKSPACE</div><h1>{division.name}</h1></div><span className="service-badge">{human(division.serviceType)}</span></div>
-      {section === 'invoicing' ? <Invoicing division={division} onSessionExpired={onSessionExpired} /> : section === 'contracting' ? <Contracting division={division} initialOwnerKey={contractingOwnerKey} view={contractingView} onViewChange={setContractingView} onSessionExpired={onSessionExpired} onProfile={(payee)=>{if (!can('assets.view')) return; setSection('assets');setExpandedSections((value)=>({...value,assets:true}));open(payee.type==='operator'?'operators':'providers',payee.id);refresh();}} onEngine={(view,id)=>{if (!can('engines.view')) return; setEngineView(view);setEngineSelection(id);setSection('calculation');setExpandedSections((value)=>({...value,calculation:true}));}} /> : section === 'statements' ? <Statements division={division} onSessionExpired={onSessionExpired} onResolve={resolveStatement} /> : section === 'calculation' ? <CalculationEngine key={engineSelection || 'default'} initialDocumentId={engineSelection} division={division} view={engineView} onViewChange={setEngineView} onSessionExpired={onSessionExpired} onContracting={() => { if (!can('contracts.view')) return; setContractingOwnerKey(''); setSection('contracting'); setContractingView('contracts'); setExpandedSections((value) => ({ ...value, contracting: true })); }} /> : <>
+      <ScreenBoundary key={section}>
+      {section === 'invoicing' ? <Invoicing division={division} onSessionExpired={onSessionExpired} /> : section === 'contracting' ? <Contracting division={division} initialOwnerKey={contractingOwnerKey} view={contractingView} onViewChange={setContractingView} onSessionExpired={onSessionExpired} onProfile={(payee)=>{if (!can('assets.view')) return; setSection('assets');setExpandedSections((value)=>({...value,assets:true}));open(payee.type==='operator'?'operators':'providers',payee.id);refresh();}} onEngine={(view,id)=>{if (!can('engines.view')) return; setEngineView(view);setEngineSelection(id);setSection('calculation');setExpandedSections((value)=>({...value,calculation:true}));}} /> : section === 'statements' ? <StatementQueue division={division} onSessionExpired={onSessionExpired} onResolve={resolveStatement} /> : section === 'calculation' ? <CalculationEngine key={engineSelection || 'default'} initialDocumentId={engineSelection} division={division} view={engineView} onViewChange={setEngineView} onSessionExpired={onSessionExpired} onContracting={() => { if (!can('contracts.view')) return; setContractingOwnerKey(''); setSection('contracting'); setContractingView('contracts'); setExpandedSections((value) => ({ ...value, contracting: true })); }} /> : <>
       <form className="performance-period" onSubmit={applyPeriod}><div className="period-title"><Icon name="calendar" width="19" height="19" /><div><strong>Reporting period</strong><span>{period ? 'Custom dates' : firstDate ? `Since ${dateLabel(firstDate)}` : 'Full history'}</span></div></div><label>From<input type="date" required min={firstDate} max={asOf} value={displayedPeriod.from} onChange={(event) => setDraft({ ...displayedPeriod, from: event.target.value })} /></label><label>Through<input type="date" required min={firstDate} max={asOf} value={displayedPeriod.to} onChange={(event) => setDraft({ ...displayedPeriod, to: event.target.value })} /></label><button className="period-apply" type="submit" disabled={!firstDate || !asOf}>Apply</button><button type="button" className="warehouse-text-button" onClick={() => { setPeriod(null); setDraft(null); setPage(1); setRangeError(''); refresh(); }}>Full history</button><button type="button" className="refresh-divisions" disabled={directory.loading} aria-label="Refresh warehouse data" onClick={refresh}><Icon name="refresh" width="16" height="16" />Refresh</button></form>
       {rangeError && <p className="form-error" role="alert">{rangeError}</p>}
       {selected && <button className="profile-back" onClick={() => selected.returnProvider ? open('providers', selected.returnProvider) : setSelected(null)}>← {selected.returnProvider ? 'Back to provider' : 'All providers'}</button>}
@@ -265,6 +268,7 @@ export default function DivisionWorkspace({ division, onBack, onSessionExpired }
           </>}</LoadState>}
       <p className="warehouse-freshness">Saved performance · {directory.data?.refreshedAt ? `Calculated ${new Date(directory.data.refreshedAt).toLocaleString('en-US', { timeZone: 'America/New_York' })} Eastern` : 'Waiting for data'} · Reconciles at 6 p.m. and midnight Eastern{directory.loading && directory.data ? ' · Loading…' : ''}</p>
       </>}
+      </ScreenBoundary>
     </div>
   </div>;
 }

@@ -3,7 +3,8 @@ import { usePermissions } from './Permissions';
 import { useEffect, useRef, useState } from 'react';
 import { api, apiUrl } from './api';
 import { documentUrl } from './documents';
-import ProfileContracts, { ContractBadge } from './ProfileContracts';
+import ProfileContracts from './ProfileContracts';
+import ContractBadge from './ContractBadge';
 import ProviderAccess from './ProviderAccess';
 import './Contracting.css';
 
@@ -73,4 +74,3 @@ export default function Contracting({ division, view, onSessionExpired, onProfil
     </> : !error && <p role="status">Loading profile settings…</p>}
   </section>;
 }
-

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Brand, Icon } from './ui';
 import useDivisions from './useDivisions';
-import DivisionWorkspace from './DivisionWorkspace';
+import ScreenBoundary from './ScreenBoundary';
 import AccountMenu from './AccountMenu';
-import Settings from './Settings';
 import { PermissionContext } from './Permissions';
 import './StaffPortal.css';
+
+const DivisionWorkspace = lazy(() => import('./DivisionWorkspace'));
+const Settings = lazy(() => import('./Settings'));
 
 const serviceLabel = (type) => type === 'uber' ? 'Uber' : type.charAt(0).toUpperCase() + type.slice(1).replaceAll('_', ' ');
 const displayCode = (code) => code.replaceAll('_', ' ');
@@ -82,6 +84,7 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
     </header>
       <main className={'division-main' + (selectedDivision ? ' division-main-workspace' : '')}>
         {logoutError && <div className="form-error" role="alert">{logoutError}</div>}
+        <ScreenBoundary key={showSettings ? 'settings' : selectedId || 'divisions'}>
         {showSettings ? <Settings user={user} onBack={() => setShowSettings(false)} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /> : selectedDivision ? <DivisionWorkspace key={selectedDivision.id} division={selectedDivision} onBack={backToDivisions} onSessionExpired={onSessionExpired} /> : <>
           <section className="division-hero" aria-labelledby="division-title">
             <span className="division-eyebrow">WELCOME BACK, {firstName.toUpperCase()}</span>
@@ -102,6 +105,7 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
             {directory.loaded && <div className="directory-results" role="status">Showing {visibleDivisions.length} of {directory.divisions.length} divisions</div>}
           </section>
         </>}
+        </ScreenBoundary>
         {!showSettings && !selectedDivision && <div className="directory-sync"><span><Icon name="refresh" width="15" height="15" />{directory.refreshing ? 'Checking for updates…' : directory.error ? 'Waiting for the next update' : updatedTime ? 'Updated ' + updatedTime : 'Waiting for division data'}</span><span>Refreshes automatically every 30 seconds</span></div>}
         {selectedDivision && directory.error && <div className="directory-error" role="alert"><p>The latest update is unavailable. These are the last loaded division details.</p><button onClick={directory.refresh} disabled={directory.refreshing}>Try again</button></div>}
       </main>

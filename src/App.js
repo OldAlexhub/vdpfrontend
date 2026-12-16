@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useState } from 'react';
 import './App.css';
 import { Brand, Icon } from './ui';
 import { api, confirmSession } from './api';
-import StaffPortal from './StaffPortal';
-import ContractSigning from './ContractSigning';
 import ChangePassword from './ChangePassword';
-import ProviderPortal from './ProviderPortal';
-import DocumentViewer from './DocumentViewer';
+import ScreenBoundary from './ScreenBoundary';
+
+const StaffPortal = lazy(() => import('./StaffPortal'));
+const ProviderPortal = lazy(() => import('./ProviderPortal'));
+const ContractSigning = lazy(() => import('./ContractSigning'));
+const DocumentViewer = lazy(() => import('./DocumentViewer'));
 
 export function Login({ onLogin, initialError, initialRole = 'staff' }) {
   const [role, setRole] = useState(initialRole);
@@ -122,7 +124,8 @@ function FinanceApp() {
 }
 
 export default function App() {
-  if (window.location.pathname === '/document') return <DocumentViewer />;
   const match = window.location.pathname.match(/^\/contract-sign\/([A-Za-z0-9_-]{43})\/?$/);
-  return match ? <ContractSigning token={match[1]} /> : <FinanceApp />;
+  return <ScreenBoundary>
+    {window.location.pathname === '/document' ? <DocumentViewer /> : match ? <ContractSigning token={match[1]} /> : <FinanceApp />}
+  </ScreenBoundary>;
 }

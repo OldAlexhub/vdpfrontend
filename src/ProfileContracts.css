@@ -11,8 +11,6 @@
 .contract-hours-fields > label { flex: 1 1 140px; min-width: 0; }
 .contract-hours-fields > .contract-hours-reason { flex: 3 1 240px; }
 .contract-hours-amendments .engine-save { color: white; }
-.contract-badge { display: inline-block; margin: 5px 0; padding: 5px 9px; border-radius: 6px; background: var(--primary-soft); color: var(--muted); font-size: .72rem; line-height: 1.4; font-weight: 700; }
-.contract-attention { color: var(--warning-ink); background: var(--warning-soft); }
 .profile-contract-selectors { display: flex; align-items: end; gap: 18px; flex-wrap: wrap; }
 .profile-contracts label { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; color: var(--muted); }
 .profile-contract-selectors > label { flex: 1; min-width: 0; }

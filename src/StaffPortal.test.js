@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 const mount = (props = {}) => render(<StaffPortal user={staff} onLogout={jest.fn()} onSessionExpired={jest.fn()} {...props} />);
 
-test('the landing page lists every division as an option, searches and opens a workspace', async () => {
+test('the landing page lists permitted divisions, searches and opens a workspace on demand', async () => {
   mount();
   await screen.findByRole('button', { name: 'Open Division 2 - North' });
   expect(screen.getByRole('button', { name: 'Open Division 10 - West' })).toHaveTextContent('Inactive');
@@ -26,7 +26,7 @@ test('the landing page lists every division as an option, searches and opens a w
   expect(screen.getByRole('button', { name: 'Open Division 10 - West' })).toBeInTheDocument();
   expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Open Division 2 - North' }));
-  expect(screen.getByRole('heading', { name: 'Division 2 - North' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Division 2 - North' })).toBeInTheDocument();
   expect(document.title).toBe('Division 2 - North | Compass Finance');
   fireEvent.click(screen.getByRole('button', { name: 'All divisions' }));
   expect(screen.getByRole('heading', { name: 'Choose your division.' })).toBeInTheDocument();

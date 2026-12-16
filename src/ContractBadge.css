@@ -1,0 +1,2 @@
+.contract-badge { display: inline-block; margin: 5px 0; padding: 5px 9px; border-radius: 6px; background: var(--primary-soft); color: var(--muted); font-size: .72rem; line-height: 1.4; font-weight: 700; }
+.contract-attention { color: var(--warning-ink); background: var(--warning-soft); }

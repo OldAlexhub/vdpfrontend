@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import ProfileContracts, { ContractBadge } from './ProfileContracts';
+import ProfileContracts from './ProfileContracts';
+import ContractBadge from './ContractBadge';
 
 const division = { id: 'division', code: 'DIV_13', name: 'Division 13' };
 const owner = { id: 'operator', key: 'operator:operator', name: 'Alex Operator', type: 'operator', hasOperations: true };

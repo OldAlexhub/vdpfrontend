@@ -1,3 +1,4 @@
+import ContractBadge from './ContractBadge';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import EngineVersions from './EngineVersions';
@@ -5,11 +6,6 @@ import ContractHoursAmendments from './ContractHoursAmendments';
 import './CalculationEngine.css';
 import './ProfileContracts.css';
 import { usePermissions } from './Permissions';
-
-export function ContractBadge({ status }) {
-  if (!status || status.code === 'not_required') return null;
-  return <span className={`contract-badge${status.attention ? ' contract-attention' : ''}`}>{status.message}</span>;
-}
 
 export default function ProfileContracts(props) { const can = usePermissions(); return can('contracts.view') ? <ProfileContractEditor {...props} /> : null; }
 function ProfileContractEditor({ division, kind, id, ownerKey = '', onSessionExpired, onSaved }) {
