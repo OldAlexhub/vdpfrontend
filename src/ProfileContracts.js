@@ -37,7 +37,7 @@ function ProfileContractEditor({ division, kind, id, ownerKey = '', onSessionExp
         <h4>Signed hours and Compass assignment</h4>
         {data.signedSchedule ? <><p>Signed {data.signedSchedule.effectiveFrom} · {data.signedSchedule.weeklyHours} hours per week</p>
           <details><summary>Signed route windows</summary><ContractCoreSummary value={data.signedSchedule} /></details></> : <p>No reviewed signed Schedule A covers the selected date.</p>}
-        <p>Compass week of {data.compassWeek.from} · {Number.isFinite(data.compassWeek.hours) ? `${data.compassWeek.hours} hours from the Monday master` : data.compassWeek.reason}</p>
+        <p>Compass week of {data.compassWeek.from} · {Number.isFinite(data.compassWeek.hours) ? `${data.compassWeek.hours} hours from the Monday master${data.compassWeek.breakRule ? ` after ${data.compassWeek.breakRule.minutes} min lunch per scheduled duty` : ''}` : data.compassWeek.reason}</p>
       </section>}
       {data.hoursAmendments && <ContractHoursAmendments key={`${data.owner.key}:${revision}:${view.on}`} divisionId={division.id} divisionCode={division.code} providerId={data.owner.id} value={data.hoursAmendments} on={view.on} onSaved={saved} onSessionExpired={onSessionExpired} />}
       {data.status?.code === 'not_required' && <p>No operations yet. Contract fields can be prepared in advance.</p>}
