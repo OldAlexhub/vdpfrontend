@@ -128,6 +128,17 @@ test('staff can pull back the pushed statement without deleting it', async () =>
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Pull back from provider' })).not.toBeInTheDocument());
 });
 
+test('a linked operator finds the existing provider draft by either name', async () => {
+  rows = [{ ...readyRow, relatedOperator: { id: 'operator', name: 'Former Independent' } }];
+  render(<StatementQueue division={division} />);
+  const search = await screen.findByLabelText('Search providers');
+  for (const name of ['Former Independent', 'Example Transit']) {
+    fireEvent.change(search, { target: { value: name } });
+    expect(screen.getAllByRole('button', { name: 'Open VDP' })).toHaveLength(1);
+    expect(screen.getByText('Linked operator: Former Independent')).toBeInTheDocument();
+  }
+});
+
 test('opening and polling a Division 13 queue only reads saved results',async()=>{
   let clock=Date.now();jest.spyOn(Date,'now').mockImplementation(()=>clock);
   render(<StatementQueue division={division}/>);

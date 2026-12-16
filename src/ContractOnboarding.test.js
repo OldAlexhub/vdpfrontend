@@ -58,3 +58,17 @@ test('reference library offers no upload controls',async()=>{
   expect(screen.queryByText('Add blank reference template')).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Add template'})).not.toBeInTheDocument();
 });
+
+test('retrying failed contract options keeps the form and restores open route selection', async () => {
+  const options = { today: data.today, contractRoutes, view: { schedules: [schedule], agreements: [agreement] }, templates };
+  global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ message: 'Contract options unavailable.' }) })
+    .mockResolvedValueOnce(response(options));
+  render(<ContractOnboarding base="/staff/divisions/division/contracting" division={division} data={data} onRefresh={jest.fn()} onSessionExpired={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Prepare contract' }));
+  const retry = await screen.findByRole('button', { name: 'Retry contract options' });
+  expect(screen.queryByText('Loading contract options…')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Signer full name'), { target: { value: 'Alex Signer' } });
+  fireEvent.click(retry);
+  expect(await screen.findByRole('checkbox', { name: /Select route 309/ })).toBeInTheDocument();
+  expect(screen.getByLabelText('Signer full name')).toHaveValue('Alex Signer');
+});

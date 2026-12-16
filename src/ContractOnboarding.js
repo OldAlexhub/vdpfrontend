@@ -16,6 +16,7 @@ const failure = (error, onSessionExpired, setError) => error.status === 401 ? on
 
 export function ContractPreparation({ base, division, payee, today, onBack, onPrepared, onSessionExpired }) {
   const [on, setOn] = useState(today), [data, setData] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [person, setPerson] = useState({ company: payee.name, signerName: payee.signerName || (payee.type === 'operator' ? payee.name : ''), title: '', email: '', phone: payee.phone || '' });
   const [scheduleId, setScheduleId] = useState(''), [agreementId, setAgreementId] = useState(''), [drafts, setDrafts] = useState({}), [values, setValues] = useState({});
   useEffect(() => {
@@ -26,7 +27,7 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
       setDrafts(Object.fromEntries([...result.view.schedules, ...result.view.agreements].map(document => [document.id, contractDraft(document, result.today, on)])));
     }).catch(error => { if (!controller.signal.aborted) failure(error, onSessionExpired, setError); });
     return () => controller.abort();
-  }, [base, payee.key, on, onSessionExpired]);
+  }, [base, payee.key, on, onSessionExpired, optionsAttempt]);
   const schedules = data?.templates.filter(row => row.branch === 'schedulea' && row.status === 'ready' && data.view.schedules.some(item => item.id === row.financeId)) || [];
   const schedule = schedules.find(row => row.id === scheduleId) || (schedules.length === 1 ? schedules[0] : null);
   const scheduleTerms = data?.view.schedules.find(row => row.id === schedule?.financeId);
@@ -63,7 +64,7 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
     <ContractTable label="Contract details"><ContractRow label="Effective date">{id => <input aria-labelledby={id} type="date" required min={today} max="2100-12-31" value={on} onChange={event => setOn(event.target.value)} />}</ContractRow>
       {[['company','Legal name'],['signerName','Signer full name'],['title','Signer title'],['email','Email'],['phone','Phone']].map(([key,text]) => <ContractRow key={key} label={text}>{id => <input aria-labelledby={id} type={key === 'email' ? 'email' : 'text'} required={['company','signerName'].includes(key)} maxLength={key === 'phone' ? 40 : key === 'title' ? 80 : 160} value={person[key]} onChange={event => setPerson({ ...person, [key]: event.target.value })} />}</ContractRow>)}
     </ContractTable>
-    {!data ? <p role="status">Loading contract options…</p> : <fieldset disabled={busy}>
+    {!data ? (error ? <button type="button" onClick={() => setOptionsAttempt(attempt => attempt + 1)}>Retry contract options</button> : <p role="status">Loading contract options…</p>) : <fieldset disabled={busy}>
       <ContractTable label="Contract documents"><ContractRow label="Schedule A">{id => <select aria-labelledby={id} required value={schedule?.id || ''} onChange={event => { setScheduleId(event.target.value); setAgreementId(''); }}><option value="">Choose a Schedule A</option>{schedules.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</ContractRow>
         <ContractRow label="Service Agreement">{id => <select aria-labelledby={id} required value={agreement?.id || ''} onChange={event => setAgreementId(event.target.value)}><option value="">Choose a matching agreement</option>{agreements.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</ContractRow>
       </ContractTable>
