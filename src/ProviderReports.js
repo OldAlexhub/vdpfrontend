@@ -29,6 +29,9 @@ export function useProviderReport(path, query, onSessionExpired) {
         if (result.unavailable && previous && !previous.unavailable && result.profile === previous.profile
           && result.through === previous.through && result.pushedAt === previous.pushedAt) {
           version = null;
+          // An adjustment outage must not freeze separately calculated weekly
+          // TUI targets when accounting adds or removes holiday dates.
+          if (result.weekly) previous = { ...previous, weekly: result.weekly, asOf: result.asOf };
           setState({ url, data: previous, error: 'Adjustment data is temporarily unavailable.' });
           return;
         }

@@ -12,7 +12,8 @@ function duration(minutes) {
 }
 
 function WeeklyTui({ week, asOf }) {
-  const { milestones = [], hours, target, attainment } = week;
+  const { milestones = [], hours, target, attainment, holiday } = week;
+  const excluded = holiday && target === 0;
   const dates = day(week.from) + ' – ' + day(week.to);
   const closed = week.to < asOf;
   const next = milestones.find(item => item.reached === false);
@@ -26,9 +27,16 @@ function WeeklyTui({ week, asOf }) {
       <h4>{dates}</h4>
       <span className={top ? 'tui-top' : ''}>{top ? 'Top tier reached' : week.tier}</span>
     </div>
+    {holiday && <div className="tui-holiday">
+      <strong>Holiday calculation · {holiday.dates.map(day).join(', ')}</strong>
+      <span>{excluded ? 'All scheduled hours excluded. No TUI tier applies.'
+        : !Number.isFinite(target) ? 'Adjusted target pending'
+        : holiday.excludedHours === 0 ? 'No scheduled hours excluded. Target unchanged.'
+        : quantity(holiday.originalHours) + ' hr − ' + quantity(holiday.excludedHours) + ' hr excluded = ' + quantity(target) + ' hr target'}</span>
+    </div>}
     <div className="tui-week-total">
-      <strong>{known ? progress : 'Pending'}</strong>
-      <span>{quantity(hours)} of {quantity(target)} qualifying hours</span>
+      {!excluded && <strong>{known ? progress : 'Pending'}</strong>}
+      <span>{quantity(hours)}{target > 0 && ' of ' + quantity(target)} qualifying hours</span>
     </div>
     {known && <div className="tui-track" role="progressbar" aria-label={'Weekly TUI for ' + dates}
       aria-valuenow={Math.min(100, attainment * 100)} aria-valuetext={progress}>

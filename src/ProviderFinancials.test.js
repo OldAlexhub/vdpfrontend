@@ -61,6 +61,43 @@ test('TUI milestones distinguish past shortfalls, incomplete clocks and the high
   expect(screen.getAllByText('✓ Reached')).toHaveLength(2);
 });
 
+test('the chart picks up holiday targets and removal on refresh, even during an adjustment outage', async () => {
+  const adjusted = { ...data.weekly[0], target: 48, attainment: 46 / 48,
+    holiday: { dates: ['2026-12-01'], originalHours: 50, excludedHours: 2 },
+    milestones: [{ minPercent: 90, requiredHours: 43.2, reached: true, remainingMinutes: 0 },
+      { minPercent: 98, requiredHours: 47.04, reached: false, remainingMinutes: 63 }] };
+  global.fetch = jest.fn().mockResolvedValueOnce(ok(data))
+    .mockResolvedValueOnce(ok({ ...data, unavailable: true, version: null, weekly: [adjusted] }))
+    .mockResolvedValueOnce(ok({ ...data, version: 'removed' }));
+  render(<ProviderFinancials />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Charts & analytics' }));
+  expect(screen.queryByText(/Holiday calculation/)).not.toBeInTheDocument();
+  fireEvent.focus(window);
+  expect(await screen.findByText('Holiday calculation · Dec 1')).toBeInTheDocument();
+  expect(screen.getByText('50 hr − 2 hr excluded = 48 hr target')).toBeInTheDocument();
+  expect(screen.getByText('46 of 48 qualifying hours')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '95.8%');
+  expect(screen.getByText('43.2 hr')).toBeInTheDocument();
+  expect(screen.getByText('Next · 1 hr 3 min to go')).toBeInTheDocument();
+  fireEvent.focus(window);
+  expect(await screen.findByText('46 of 50 qualifying hours')).toBeInTheDocument();
+  expect(screen.queryByText(/Holiday calculation/)).not.toBeInTheDocument();
+  expect(screen.getByText('Next · 3 hr to go')).toBeInTheDocument();
+});
+
+test('a fully excluded week keeps worked hours without a misleading percentage or tier', async () => {
+  const week = { ...data.weekly[0], target: 0, attainment: null, tier: 'No TUI target', milestones: [],
+    holiday: { dates: ['2026-12-01', '2026-12-02'], originalHours: 50, excludedHours: 50 } };
+  global.fetch = jest.fn(async () => ok({ ...data, weekly: [week] }));
+  render(<ProviderFinancials />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Charts & analytics' }));
+  expect(screen.getByText('Holiday calculation · Dec 1, Dec 2')).toBeInTheDocument();
+  expect(screen.getByText('All scheduled hours excluded. No TUI tier applies.')).toBeInTheDocument();
+  expect(screen.getByText('46 qualifying hours')).toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Reached|to go/)).not.toBeInTheDocument();
+});
+
 test('version polls retain the last report on errors, then pick up an accounting push', async () => {
   jest.useFakeTimers();
   global.fetch = jest.fn().mockResolvedValueOnce(ok(data)).mockResolvedValueOnce(ok({ unchanged: true }))
