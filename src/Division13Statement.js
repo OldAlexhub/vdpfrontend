@@ -38,7 +38,7 @@ function ContractedHoursCell({ week, save }) {
     {save && <div className="vdp-hours-edit">{editing ? <form onSubmit={submit} aria-label={`Contracted hours for week of ${week.from}`}>
       <fieldset disabled={saving}>
         <label>Contracted hours<input type="number" min="0" max="100000" step="0.01" value={hours} onChange={event => setHours(event.target.value)} /></label>
-        {week.commitment?.correction && <button type="button" onClick={() => setHours('')}>Restore {week.commitment.amendment ? 'amended' : 'Compass Monday'} hours</button>}
+        {week.commitment?.correction && <button type="button" onClick={() => setHours('')}>Restore Compass Monday hours</button>}
         {hours === '' && <small>Saving a blank removes the draft correction.</small>}
         <label>Reason<input required maxLength="500" value={reason} onChange={event => setReason(event.target.value)} /></label>
         <button type="submit" disabled={hours === '' && !week.commitment?.correction}>Save hours</button><button type="button" onClick={() => setEditing(false)}>Cancel</button>

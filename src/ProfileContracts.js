@@ -37,7 +37,11 @@ function ProfileContractEditor({ division, kind, id, ownerKey = '', onSessionExp
         <h4>Compass Monday target and signed reference</h4>
         {data.signedSchedule ? <><p>Signed {data.signedSchedule.effectiveFrom} · {data.signedSchedule.weeklyHours} hours per week</p>
           <details><summary>Signed route windows</summary><ContractCoreSummary value={data.signedSchedule} /></details></> : <p>No reviewed signed Schedule A covers the selected date.</p>}
-        <p>Compass week of {data.compassWeek.from} · {Number.isFinite(data.compassWeek.hours) ? `${data.compassWeek.hours} hours from the Monday master${data.compassWeek.breakRule ? ` after ${data.compassWeek.breakRule.minutes} min lunch per scheduled duty` : ''}` : data.compassWeek.reason}</p>
+        <p>Compass week of {data.compassWeek.from} · {data.comparison?.status === 'awaiting_assignment'
+          ? 'Awaiting Compass assignment. You can save the profile now.'
+          : Number.isFinite(data.compassWeek.hours) ? `${data.compassWeek.hours} hours from the Monday master${data.compassWeek.breakRule ? ` after ${data.compassWeek.breakRule.minutes} min lunch per scheduled duty` : ''}` : data.compassWeek.reason}</p>
+        {data.comparison?.status === 'different' && <p className="form-error" role="status">Hours differ · {data.comparison.enteredHours} entered, {data.comparison.hours} assigned in Compass ({data.comparison.differenceHours > 0 ? '+' : ''}{data.comparison.differenceHours} hours). Check the assignment and profile.</p>}
+        {data.comparison?.status === 'matching' && Number.isFinite(data.comparison.enteredHours) && <p role="status">Entered hours match Compass.</p>}
       </section>}
       {data.hoursAmendments && <ContractHoursAmendments key={`${data.owner.key}:${revision}:${view.on}`} divisionId={division.id} divisionCode={division.code} providerId={data.owner.id} value={data.hoursAmendments} on={view.on} onSaved={saved} onSessionExpired={onSessionExpired} />}
       {data.status?.code === 'not_required' && <p>No operations yet. Contract fields can be prepared in advance.</p>}

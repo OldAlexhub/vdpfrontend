@@ -12,6 +12,29 @@ const response = (body, status = 200) => ({ ok: status < 400, status, json: asyn
 beforeEach(() => { global.fetch = jest.fn(async (url, options) => response(options.method === 'POST' ? { effectiveFrom: '2026-12-04' } : fixture)); });
 afterEach(() => jest.restoreAllMocks());
 
+test('a provider can enter hours first and only gets a mismatch once Compass has an assignment', async () => {
+  const provider = { ...owner, id: 'provider', key: 'provider:provider', type: 'provider' };
+  const show = (status, hours) => {
+    global.fetch = jest.fn(async () => response({ ...fixture, owner: provider, owners: [provider],
+      compassWeek: { from: '2026-11-23', hours, breakRule: { minutes: 30 } },
+      comparison: { status, enteredHours: 48, hours, differenceHours: hours == null ? null : 48 - hours },
+      hoursAmendments: { history: [], expectedRevisionId: null, current: null } }));
+    return render(<ProfileContracts division={division} kind="providers" id={provider.id} onSessionExpired={jest.fn()} />);
+  };
+  const waiting = show('awaiting_assignment', null);
+  expect(await screen.findByText(/Awaiting Compass assignment/)).toBeInTheDocument();
+  expect(screen.queryByText(/Hours differ/)).not.toBeInTheDocument();
+  expect(screen.getByText('Amend contracted hours')).toBeEnabled();
+  waiting.unmount();
+  const assigned = show('different', 47.5);
+  expect(await screen.findByText(/Hours differ · 48 entered, 47.5 assigned/)).toBeInTheDocument();
+  expect(screen.getByText(/30 min lunch/)).toBeInTheDocument();
+  assigned.unmount();
+  show('matching', 48);
+  expect(await screen.findByText('Entered hours match Compass.')).toBeInTheDocument();
+  expect(screen.queryByText(/Hours differ/)).not.toBeInTheDocument();
+});
+
 test('provider Schedule A hours remain an agreement reference while the Compass Monday master controls weekly statement targets', async () => {
   const provider = { ...owner, id: 'provider', key: 'provider:provider', type: 'provider' };
   const contractCore = { weeklyHours: 57.5, timezone: 'America/Chicago', routes: [{ route: '308', days: ['MON'], start: '06:00', end: '18:00' }] };

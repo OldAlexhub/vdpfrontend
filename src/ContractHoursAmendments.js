@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api } from './api';
 import { usePermissions } from './Permissions';
+import ContractRouteAmendment from './ContractRouteAmendment';
+import { ContractCoreSummary } from './ContractCoreSettings';
 
 export default function ContractHoursAmendments({ divisionId, divisionCode, providerId, value, on, onSaved, onSessionExpired }) {
   const can = usePermissions();
@@ -23,11 +25,17 @@ export default function ContractHoursAmendments({ divisionId, divisionCode, prov
   }
   return <section className="contract-hours-amendments" aria-label="Contracted hours amendments">
     <div className="profile-contract-heading"><h4>Contracted weekly hours</h4>
-      {can('contracts.edit') && !editing && <button type="button" onClick={() => { setHours(value.current?.weeklyHours ?? ''); setEditing(true); }}>Amend contracted hours</button>}
+      {can('contracts.edit') && !editing && <div className="contract-hours-fields">
+        <button type="button" onClick={() => { setHours(value.current?.weeklyHours ?? ''); setEditing('hours'); }}>Amend contracted hours</button>
+        {divisionCode === 'DIV_13' && <button type="button" onClick={() => setEditing('routes')}>Amend Schedule A routes</button>}
+      </div>}
     </div>
     <p className="contract-table-note">{value.current ? `${value.current.weeklyHours} hours / week from ${value.current.effectiveFrom}` : divisionCode === 'DIV_13' ? 'Weekly targets use the Compass master at Monday midnight in the division timezone.' : `Orion weekly targets apply as of ${on}.`}</p>
-    {editing && <form onSubmit={save}>
-      <p className="contract-table-note">Applies from the selected Monday until the next hours amendment. Current drafts recalculate; released and approved statements stay fixed. Differences from Compass remain flagged for review.</p>
+    {value.currentRoutes && <details open><summary>Amended route windows from {value.currentRoutes.effectiveFrom}</summary>
+      <ContractCoreSummary value={value.currentRoutes.routeSchedule} /></details>}
+    {editing === 'routes' && <ContractRouteAmendment divisionId={divisionId} providerId={providerId} onCancel={() => setEditing(false)} onSaved={onSaved} onSessionExpired={onSessionExpired} />}
+    {editing === 'hours' && <form onSubmit={save}>
+      <p className="contract-table-note">{divisionCode === 'DIV_13' ? 'Save expected weekly hours before or after assignment. Finance compares them with Compass from the selected Monday. VDP targets use Compass after lunch.' : 'Applies from the selected Monday until the next hours amendment.'} Released and approved statements stay fixed.</p>
       <fieldset disabled={busy}><div className="contract-hours-fields">
         <label>Weekly hours<input type="number" min="0" max="100000" step="0.01" required value={hours} onChange={event => setHours(event.target.value)} /></label>
         <label>Effective Monday<input type="date" min="2026-01-01" max="2100-12-31" required value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>
@@ -38,7 +46,11 @@ export default function ContractHoursAmendments({ divisionId, divisionCode, prov
     </form>}
     {value.history.length > 0 && <details className="engine-history"><summary>Hours amendment history ({value.history.length})</summary>
       <div className="statement-table-scroll"><table className="contract-entry-table"><thead><tr><th>Effective dates</th><th>Hours / week</th><th>Reason / reference</th><th>Recorded by</th></tr></thead><tbody>
-        {[...value.history].reverse().map(row => <tr key={row.id}><td>{row.effectiveFrom}{row.effectiveThrough ? ` through ${row.effectiveThrough}` : ' onward'}{row.superseded && <small> · Superseded correction</small>}</td><td>{row.weeklyHours}</td><td>{row.reason}</td><td>{row.createdBy.name}<small> · {new Date(row.createdAt).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET</small></td></tr>)}
+        {[...value.history].reverse().map(row => <tr key={row.id}>
+          <td>{row.effectiveFrom}{row.weeklyHours != null && (row.effectiveThrough ? ` through ${row.effectiveThrough}` : ' onward')}{row.superseded && <small> · Hours superseded</small>}</td>
+          <td>{row.weeklyHours ?? 'Unchanged'}</td>
+          <td>{row.reason}{row.routeSchedule && <details><summary>Route windows from {row.effectiveFrom}</summary><ContractCoreSummary value={row.routeSchedule} /></details>}</td>
+          <td>{row.createdBy.name}<small> · {new Date(row.createdAt).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET</small></td></tr>)}
       </tbody></table></div>
     </details>}
   </section>;

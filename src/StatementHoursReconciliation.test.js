@@ -6,6 +6,21 @@ const weekly = [{ from: '2026-11-23', contractedHours: 145.5, commitment: {
   compassComparison: { status: 'different', hours: 250, differenceHours: -7.5, breakRule: { minutes: 45 } },
 } }];
 
+test('awaiting assignment is neutral and the applied target comes from Compass before holidays', () => {
+  const week = { ...weekly[0], contractedHours: null, commitment: { ...weekly[0].commitment,
+    compassComparison: { status: 'awaiting_assignment', enteredHours: 242.5, hours: null, differenceHours: null } } };
+  const { rerender } = render(<StatementHoursReconciliation weekly={[week]} date={String} />);
+  expect(screen.getByText('Awaiting Compass assignment')).toBeInTheDocument();
+  expect(screen.queryByText('Cannot reconcile')).not.toBeInTheDocument();
+  rerender(<StatementHoursReconciliation weekly={[{ ...week, contractedHours: 142.5, holiday: { originalHours: 237.5 },
+    commitment: { ...week.commitment, compassComparison: { status: 'different', differenceBasis: 'amended',
+      enteredHours: 242.5, hours: 237.5, differenceHours: 5 } } }]} date={String} />);
+  expect(screen.getByText('242.5')).toBeInTheDocument();
+  expect(screen.getAllByText('237.5')).toHaveLength(2);
+  expect(screen.getByText('+5')).toBeInTheDocument();
+  expect(screen.getByText('Amended − Compass')).toBeInTheDocument();
+});
+
 test('the comparison shows the original amendment and Compass target before holiday reduction', () => {
   render(<StatementHoursReconciliation weekly={weekly} date={value => value} />);
   const row = within(screen.getByRole('table')).getAllByRole('row')[1];

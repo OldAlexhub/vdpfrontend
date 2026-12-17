@@ -7,6 +7,30 @@ const props = { divisionId: 'division', providerId: 'provider', value, on: '2026
 beforeEach(() => { jest.clearAllMocks(); global.fetch = jest.fn(async () => ({ ok: true, status: 201, json: async () => ({ effectiveFrom: '2026-11-23' }) })); });
 afterEach(() => jest.restoreAllMocks());
 
+test.each(['', '19.5'])('a backdated route amendment uses the dated provider schedule with optional hours "%s"', async hours => {
+  const route = { route: '101', days: ['MON', 'TUE'], start: '06:00', end: '16:00' };
+  const schedule = { id: 'schedule', tuiMode: 'tui', selectedRevision: { id: 'dated' }, contractCore: { routes: [route] } };
+  global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({
+    owner: { type: 'provider', id: props.providerId }, hoursAmendments: { ...value, expectedRevisionId: 'head', timezone: 'America/Chicago' },
+    view: { on: '2026-11-23', activeEngineId: schedule.id, schedules: [schedule] }, compassWeek: { hours: 19 },
+  }) });
+  render(<ContractHoursAmendments {...props} divisionCode="DIV_13" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Amend Schedule A routes' }));
+  fireEvent.change(screen.getByLabelText('Effective Monday'), { target: { value: '2026-11-23' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Load route windows' }));
+  expect(await screen.findByLabelText('Contract start 1')).toHaveValue('06:00');
+  expect(global.fetch.mock.calls[0][0]).toMatch(/contracts\?on=2026-11-23$/);
+  fireEvent.change(screen.getByLabelText('Contract days 1'), { target: { value: 'mon, tue, fri' } });
+  fireEvent.change(screen.getByLabelText('Contract end 1'), { target: { value: '15:00' } });
+  fireEvent.change(screen.getByLabelText('Reason / reference'), { target: { value: 'Dated route change' } });
+  if (hours) fireEvent.change(screen.getByLabelText('New weekly hours (optional)'), { target: { value: hours } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save route amendment' }));
+  await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('2026-11-23'));
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({ effectiveFrom: '2026-11-23', expectedRevisionId: 'head',
+    reason: 'Dated route change', ...(hours ? { weeklyHours: Number(hours) } : {}),
+    routeSchedule: { scheduleRevisionId: 'dated', routes: [{ ...route, days: ['MON', 'TUE', 'FRI'], end: '15:00' }] } });
+});
+
 test('a historical hours amendment uses three inputs and sends only hours, date, reason and the revision head', async () => {
   render(<ContractHoursAmendments {...props} />);
   fireEvent.click(screen.getByRole('button', { name: 'Amend contracted hours' }));
