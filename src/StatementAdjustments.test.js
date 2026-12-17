@@ -3,6 +3,19 @@ import StatementAdjustments from './StatementAdjustments';
 
 const props = { date: value => value, money: value => `$${(value / 100).toFixed(2)}`, adjustments: [], financial: { status: 'available' } };
 
+test('Division 13 separates matched toll expenses by week and excludes unresolved amounts', () => {
+  const weekly = [{ from: '2026-11-16', to: '2026-11-22' }, { from: '2026-11-23', to: '2026-11-29' }];
+  const toll = { category: 'tolls', treatment: 'expense', date: '2026-11-16', amountCents: 155 };
+  render(<StatementAdjustments {...props} divisionCode="DIV_13" weekly={weekly}
+    adjustments={[{ ...toll, id: 'debit' }, { ...toll, id: 'credit', amountCents: -20 }]}
+    financial={{ status: 'available', tollCoverage: { status: 'partial' }, reviewRecords: [{ ...toll, date: '2026-11-24', id: 'review' }] }} />);
+  const summary = screen.getByLabelText('Weekly toll expenses');
+  expect(summary).toHaveTextContent('do not reduce the subtotal');
+  expect(summary).toHaveTextContent('2026-11-16 – 2026-11-22 · 2 matched · $1.35');
+  expect(summary).toHaveTextContent('2026-11-23 – 2026-11-29 · No matched tolls · 1 unresolved · Partial coverage');
+  expect(summary).not.toHaveTextContent('$0.00');
+});
+
 test('a reported deduction with unresolved ownership remains visible with its amount and exact problem', () => {
   render(<StatementAdjustments {...props} financial={{ status: 'available', ownershipRecords: [{ id: 'recoupment', date: '2026-11-29', operatorName: 'Lyman Glymph', type: 'Recoupment', treatment: 'deduction', amountCents: 25000, reason: 'No dated provider assignment could be confirmed for this adjustment date.' }] }} />);
   expect(screen.getByText('Lyman Glymph')).toBeInTheDocument();
