@@ -23,6 +23,17 @@ test('draft correction submits only contracted hours for the chosen recipient an
   expect(screen.queryByRole('button', { name: /Edit contracted hours/ })).not.toBeInTheDocument();
 });
 
+test.each(['draft', 'released'])('the %s VDP shows the Compass target and separate signed hours', status => {
+  const weekly = [{ ...week, commitment: { source: 'compass_master',
+    signedSchedule: { weeklyHours: 50, effectiveFrom: week.from },
+    compassComparison: { hours: 40, differenceHours: 10, differenceBasis: 'signed', status: 'different' },
+  } }];
+  render(<StatementDocument statement={{ ...statement, status, weekly }} showGapList={status === 'draft'} />);
+  expect(screen.getByText('Compass Monday assignment')).toBeInTheDocument();
+  expect(screen.getByText('Signed − Compass')).toBeInTheDocument();
+  expect(screen.getByText('50')).toBeInTheDocument();
+});
+
 test('report shows the next TUI threshold and incremental opportunity, never the full database ID', () => {
   render(<StatementDocument statement={statement} />);
   expect(screen.getByRole('heading', { name: 'Your TUI and earning opportunity' })).toBeInTheDocument();

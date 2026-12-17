@@ -34,7 +34,7 @@ function ProfileContractEditor({ division, kind, id, ownerKey = '', onSessionExp
     {error ? <p className="form-error" role="alert">{error} <button onClick={() => setRevision((value) => value + 1)}>Try again</button></p> : !data ? <p role="status">Loading contract settings…</p> : data.group ? <p>This Big Star division record groups independent operators. Enter each operator’s Schedule A and service agreement on their profile. Each receives an individual statement.</p> : !data.owner ? <p>A provider assignment is needed before entering contract terms.</p> : <>
       <p className="profile-contract-owner">{data.owner.type === 'operator' ? `Individual contract and statement for ${data.owner.name}.` : `Provider contract: ${data.owner.name}. Operators use these terms.`}</p>
       {data.compassWeek && <section className="contract-hours-amendments" aria-label="Compass Monday comparison">
-        <h4>Signed hours and Compass assignment</h4>
+        <h4>Compass Monday target and signed reference</h4>
         {data.signedSchedule ? <><p>Signed {data.signedSchedule.effectiveFrom} · {data.signedSchedule.weeklyHours} hours per week</p>
           <details><summary>Signed route windows</summary><ContractCoreSummary value={data.signedSchedule} /></details></> : <p>No reviewed signed Schedule A covers the selected date.</p>}
         <p>Compass week of {data.compassWeek.from} · {Number.isFinite(data.compassWeek.hours) ? `${data.compassWeek.hours} hours from the Monday master${data.compassWeek.breakRule ? ` after ${data.compassWeek.breakRule.minutes} min lunch per scheduled duty` : ''}` : data.compassWeek.reason}</p>

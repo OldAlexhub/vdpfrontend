@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Breakdown, ReportPages, ReportStatus, ReportTable, ReportTabs, TrendChart, clock, day, quantity, percent as ratio, useProviderReport } from './ProviderReports';
 import './DivisionWorkspace.css';
 
-const number = value => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'Pending';
-const percent = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Pending';
+const number = value => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'Not reported';
+const percent = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Not reported';
 const metrics = (summary = {}, uber) => uber ? [
   ['Completed trips', summary.completedTrips], ['Online hours', summary.uber?.totalSupplyHours], ['On-trip hours', summary.uber?.onTripHours],
   ['En-route hours', summary.uber?.enrouteHours], ['Acceptance', summary.uber?.acceptanceRate, true],

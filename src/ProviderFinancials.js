@@ -18,15 +18,20 @@ function WeeklyTui({ week, asOf }) {
   const closed = week.to < asOf;
   const next = milestones.find(item => item.reached === false);
   const top = milestones.at(-1)?.reached;
-  const known = Number.isFinite(attainment);
+  const provisional = !Number.isFinite(attainment) && Number.isFinite(week.recordedAttainment);
+  const ratio = provisional ? week.recordedAttainment : attainment;
+  const known = Number.isFinite(ratio);
   // Avoid displaying 90.0% just below a 90% threshold.
-  const roundedUp = next && Number((attainment * 100).toFixed(1)) >= next.minPercent;
-  const progress = roundedUp ? '<' + next.minPercent + '%' : percent(attainment);
+  const roundedUp = next && Number((ratio * 100).toFixed(1)) >= next.minPercent;
+  const progress = roundedUp ? '<' + next.minPercent + '%' : percent(ratio);
   return <section className="report-week" aria-label={'TUI for ' + dates}>
     <div className="tui-week-heading">
       <h4>{dates}</h4>
-      <span className={top ? 'tui-top' : ''}>{top ? 'Top tier reached' : week.tier}</span>
+      <span className={top ? 'tui-top' : ''}>{top ? 'Top tier reached' : week.clockCoverage ? 'Awaiting duty times' : week.tier}</span>
     </div>
+    {week.targetSource === 'compass_master' && <small>Compass Monday hours after scheduled lunch</small>}
+    {week.targetSource === 'contract_amendment' && <small>Dated hours amendment</small>}
+    {week.targetSource === 'statement_hours_correction' && <small>Draft hours correction</small>}
     {holiday && <div className="tui-holiday">
       <strong>Holiday calculation · {holiday.dates.map(day).join(', ')}</strong>
       <span>{excluded ? 'All scheduled hours excluded. No TUI tier applies.'
@@ -35,12 +40,14 @@ function WeeklyTui({ week, asOf }) {
         : quantity(holiday.originalHours) + ' hr − ' + quantity(holiday.excludedHours) + ' hr excluded = ' + quantity(target) + ' hr target'}</span>
     </div>}
     <div className="tui-week-total">
-      {!excluded && <strong>{known ? progress : 'Pending'}</strong>}
-      <span>{quantity(hours)}{target > 0 && ' of ' + quantity(target)} qualifying hours</span>
+      {!excluded && known && <strong>{progress}</strong>}
+      <span>{Number.isFinite(hours) ? <>{quantity(hours)}{target > 0 && ' of ' + quantity(target)} qualifying hours</>
+        : target > 0 ? quantity(target) + ' qualifying hours required' : 'Weekly target unavailable'}
+        {provisional && ' · Partial hours only'}</span>
     </div>
     {known && <div className="tui-track" role="progressbar" aria-label={'Weekly TUI for ' + dates}
-      aria-valuenow={Math.min(100, attainment * 100)} aria-valuetext={progress}>
-      <span style={{ width: Math.min(100, attainment * 100) + '%' }} />
+      aria-valuenow={Math.min(100, ratio * 100)} aria-valuetext={progress + (provisional ? ' from partial hours' : '')}>
+      <span style={{ width: Math.min(100, ratio * 100) + '%' }} />
       {milestones.map(item => <i key={item.minPercent} className={item.reached ? 'reached' : ''}
         style={{ left: item.minPercent + '%' }} />)}
     </div>}
@@ -50,12 +57,32 @@ function WeeklyTui({ week, asOf }) {
         return <li key={item.minPercent} className={item.reached ? 'reached' : upcoming ? 'upcoming' : ''}>
           <strong>{item.minPercent}% tier</strong>
           <span>{Number.isFinite(item.requiredHours) ? quantity(item.requiredHours) + ' hr' : 'Target pending'}</span>
-          <b>{item.reached ? '✓ Reached' : item.reached == null ? 'Pending'
+          <b>{item.reached ? '✓ Reached' : item.reached == null ? (week.clockCoverage ? 'Awaiting times' : 'Unconfirmed')
             : (upcoming ? 'Next · ' : '') + duration(item.remainingMinutes) + (closed ? ' short' : ' to go')}</b>
         </li>;
       })}
     </ol>}
   </section>;
+}
+
+function Coverage({ data }) {
+  const gaps = data.weekly.filter(week => week.clockCoverage);
+  const missing = gaps.reduce((count, week) => count + week.clockCoverage.missing, 0);
+  const dates = gaps.flatMap(week => week.clockCoverage.dates).map(day).join(', ');
+  const trips = data.rows.filter(service);
+  const missingRates = trips.some(row => row.coreCents === null) || (data.completedTrips > 0 && !trips.length);
+  const missingMiles = trips.some(row => row.kind === 'trip' && row.miles == null);
+  const missingAdjustment = !data.unavailable && data.adjustmentsCents === null;
+  if (!missing && !missingRates && !missingMiles && !missingAdjustment && !data.partial && !data.unavailable) return null;
+  return <div className="provider-coverage">
+    {missing > 0 && <div>Compass has not published complete pullout and pull-in times for {missing} {missing === 1 ? 'duty' : 'duties'} ({dates}).
+      {' '}Estimates include reported base fares. TUI updates when the times arrive.</div>}
+    {missingRates && <div>Some completed trips still need a verified fare.</div>}
+    {missingMiles && <div>Some trips have no reported mileage. Their estimates include only the known base fare.</div>}
+    {data.unavailable && <div>Adjustment data is unavailable. Trip earnings are shown separately.</div>}
+    {missingAdjustment && <div>Some adjustment or lease amounts are unconfirmed. Trip earnings are shown separately.</div>}
+    {!missing && !missingRates && !missingMiles && !data.unavailable && !missingAdjustment && <div>Partial coverage. Estimates include only verified amounts.</div>}
+  </div>;
 }
 
 function Analytics({ data }) {
@@ -117,7 +144,7 @@ function Ledger({ data, trips }) {
           return [day(row.date), reference, row.operator || '—', row.route || '—',
             clock(row.pickupAt, data.division.timezone), clock(row.dropoffAt, data.division.timezone),
             quantity(row.miles), <>{money(row.coreCents)}{row.band && <small>{row.band}</small>}</>,
-            <>{money(row.incentiveCents)}{row.tier > 0 && <small>{row.tier}% tier</small>}</>,
+            <>{row.incentiveCents == null ? '—' : money(row.incentiveCents)}{row.tier > 0 && <small>{row.tier}% tier</small>}</>,
             <>{amount}{row.amountCents !== null && (row.incentiveCents === null || row.miles == null) && <small>Partial</small>}</>, badge];
         }} />
       <ReportPages page={current} pages={pages} onChange={setPage} />
@@ -146,14 +173,13 @@ export default function ProviderFinancials({ onSessionExpired, profile, onProfil
         </select></label>
         <span>{data.provider.name} · Through {day(data.through)}</span>
       </div>
-      <div className="provider-metrics">
+      {!data.completedTrips && !data.rows.length ? <p className="provider-empty">No trips or financial entries reported for this cycle.</p> : <div className="provider-metrics">
         {[[ 'Estimated trip income', data.incomeCents ], ['Credits less deductions', data.adjustmentsCents], ['Estimated subtotal', data.subtotalCents]]
           .map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong></div>)}
-      </div>
-      <div className="report-freshness"><span>{quantity(data.completedTrips)} completed trips</span>
+      </div>}
+      <div className="report-freshness"><span>{Number.isFinite(data.completedTrips) ? quantity(data.completedTrips) + ' completed trips' : 'Trip count unavailable'}</span>
         <span>{data.pushedAt ? 'Last pushed ' + new Date(data.pushedAt).toLocaleDateString('en-US') : 'Accounting has not pushed this cycle yet.'}</span></div>
-      {data.unavailable && <p className="provider-coverage">Adjustment data is unavailable. The subtotal is pending.</p>}
-      {data.partial && <p className="provider-coverage">Some inputs are still pending. Estimates include only known amounts.</p>}
+      <Coverage data={data} />
       <ReportTabs label="Financial reports" choices={[['trips', 'Trip earnings'], ['adjustments', 'Adjustments & leases'], ['analytics', 'Charts & analytics']]} value={tab} onChange={setTab} />
       {tab === 'analytics' ? <Analytics data={data} /> : <Ledger key={tab} data={data} trips={tab === 'trips'} />}
     </>}

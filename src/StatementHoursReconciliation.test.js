@@ -17,6 +17,17 @@ test('the comparison shows the original amendment and Compass target before holi
   expect(within(row).getByText('Recorded run-cut amendment')).toBeInTheDocument();
 });
 
+test('the signed difference stays visible when Monday hours are applied', () => {
+  render(<StatementHoursReconciliation weekly={[{ from: '2026-12-14', contractedHours: 237.5, commitment: {
+    source: 'compass_master', signedSchedule: { weeklyHours: 275, effectiveFrom: '2026-10-01' },
+    compassComparison: { status: 'different', hours: 237.5, differenceHours: 37.5, differenceBasis: 'signed' },
+  } }]} date={value => value} />);
+  expect(screen.getAllByText('237.5')).toHaveLength(2);
+  expect(screen.getByText('275')).toBeInTheDocument();
+  expect(screen.getByText('+37.5')).toBeInTheDocument();
+  expect(screen.getByText('Signed − Compass')).toBeInTheDocument();
+});
+
 test('unavailable history is explicit and matching targets need no discrepancy notice', () => {
   const { rerender } = render(<StatementHoursReconciliation weekly={[{ ...weekly[0], commitment: {
     ...weekly[0].commitment, compassComparison: { status: 'unavailable', hours: null, differenceHours: null },

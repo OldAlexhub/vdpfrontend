@@ -11,7 +11,7 @@ const entry = { date: '2026-12-01', operator: 'Casey', kind: 'trip', reference: 
 const data = { profile, profiles: [{ key: profile }], division, provider, cycle, cycles: [cycle], completedTrips: 1,
   through: '2026-12-05', previous: [], version: 'first', incomeCents: 1820, adjustmentsCents: 0, subtotalCents: 1820,
   rows: [entry, { kind: 'adjustment', date: entry.date, label: 'Toll', treatment: 'expense', amountCents: 250, finalized: true }],
-  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, hours: 46, tier: '90% TUI tier',
+  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, targetSource: 'compass_master', hours: 46, tier: '90% TUI tier',
     milestones: [{ minPercent: 90, requiredHours: 45, reached: true, remainingMinutes: 0 },
       { minPercent: 98, requiredHours: 49, reached: false, remainingMinutes: 180 }] }] };
 const ok = body => ({ ok: true, status: 200, json: async () => body });
@@ -32,6 +32,7 @@ test('financials separates pushed and estimated amounts and has trip and weekly 
   expect(screen.getByText('Toll')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Charts & analytics' }));
   expect(screen.getByText('92.0%')).toBeInTheDocument();
+  expect(screen.getByText('Compass Monday hours after scheduled lunch')).toBeInTheDocument();
   expect(screen.getByText('45 hr')).toBeInTheDocument();
   expect(screen.getByText('✓ Reached')).toBeInTheDocument();
   expect(screen.getByText('Next · 3 hr to go')).toBeInTheDocument();
@@ -96,6 +97,30 @@ test('a fully excluded week keeps worked hours without a misleading percentage o
   expect(screen.getByText('46 qualifying hours')).toBeInTheDocument();
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.queryByText(/Reached|to go/)).not.toBeInTheDocument();
+});
+
+test('reports base earnings immediately, explains missing duty times, and refreshes partial progress without awarding a tier', async () => {
+  const week = { ...data.weekly[0], hours: 46, attainment: null, recordedAttainment: .92, tier: 'Eligibility review',
+    clockCoverage: { missing: 2, dates: ['2026-12-01', '2026-12-02'] },
+    milestones: data.weekly[0].milestones.map(item => ({ ...item, reached: null, remainingMinutes: null })) };
+  const incomplete = { ...data, partial: true, weekly: [week], incomeCents: 1690, subtotalCents: 1690,
+    rows: [{ ...entry, incentiveCents: null, tier: null, amountCents: 1690 }] };
+  global.fetch = jest.fn().mockResolvedValueOnce(ok(incomplete))
+    .mockResolvedValueOnce(ok({ unchanged: true, activity: { stale: true } }))
+    .mockResolvedValueOnce(ok({ ...data, version: 'updated', activity: { checkedAt: '2026-12-05T16:00:00Z' } }));
+  render(<ProviderFinancials />);
+  expect(await screen.findByText(/pullout and pull-in times for 2 duties/)).toHaveTextContent('Dec 1, Dec 2');
+  expect(screen.getAllByText('$16.90').length).toBeGreaterThan(1);
+  expect(screen.queryByText('Pending')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Charts & analytics' }));
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '92.0% from partial hours');
+  expect(screen.queryByText('✓ Reached')).not.toBeInTheDocument();
+  fireEvent.focus(window);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Compass refresh failed');
+  fireEvent.focus(window);
+  expect(await screen.findByText('✓ Reached')).toBeInTheDocument();
+  expect(screen.queryByText(/pullout and pull-in times/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 test('version polls retain the last report on errors, then pick up an accounting push', async () => {

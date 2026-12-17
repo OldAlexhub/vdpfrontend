@@ -27,7 +27,8 @@ export function useProviderReport(path, query, onSessionExpired) {
         const result = await api(version ? url + '&version=' + version : url, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (result.unavailable && previous && !previous.unavailable && result.profile === previous.profile
-          && result.through === previous.through && result.pushedAt === previous.pushedAt) {
+          && result.through === previous.through && result.pushedAt === previous.pushedAt
+          && result.refreshedAt === previous.refreshedAt) {
           version = null;
           // An adjustment outage must not freeze separately calculated weekly
           // TUI targets when accounting adds or removes holiday dates.
@@ -38,6 +39,8 @@ export function useProviderReport(path, query, onSessionExpired) {
         if (!result.unchanged) {
           version = result.version;
           previous = result;
+        } else if (result.activity) {
+          previous = { ...previous, activity: result.activity };
         }
         setState({ url, data: previous, checkedAt: new Date() });
       } catch (error) {
@@ -70,7 +73,9 @@ export function ReportStatus({ data, error, retry, checkedAt, label, reset }) {
   if (!data) return <p role="status" className="provider-empty">Loading {label}…</p>;
   return <div className="report-freshness">
     {data.refreshedAt && <span>Performance snapshot from {new Date(data.refreshedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</span>}
-    {checkedAt && <span>Checked {checkedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>}
+    {data.activity?.stale ? <span role="alert">Compass refresh failed. Showing saved activity and retrying automatically.</span>
+      : data.activity?.checkedAt ? <span>Compass activity checked {new Date(data.activity.checkedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+      : checkedAt && <span>Finance checked {checkedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>}
   </div>;
 }
 
