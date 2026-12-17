@@ -30,6 +30,99 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+const termsGap = { code: 'contract_assignment', message: 'Payee terms are incomplete.', action: 'Check the signed rates.',
+  destination: 'contracting', records: [{ date: cycle.startDate, through: cycle.endDate, reason: 'Missing rates' }] };
+const warning = { code: 'compass_hours_discrepancy', message: 'Compare Monday hours.', severity: 'warning' };
+const blocked = { ...readyRow, status: 'needs_data', readiness: { ready: false, gaps: [termsGap, warning] } };
+
+test('Issues groups the selected cycle, filters records and routes staff to the dated recipient or VDP', async () => {
+  const operator = { name: 'Independent recipient', type: 'operator', id: 'op' };
+  const record = { payee: operator, date: '2026-11-26', reference: 'TOLL-20', field: 'Toll', amountCents: 87, reason: 'No dated assignment.' };
+  const onResolve = jest.fn();
+  rows = [blocked, { ...blocked, id: 'other', payee: { ...payee, id: 'two', name: 'Second Transit' },
+    readiness: { ready: false, gaps: [{ code: 'financial_review', message: 'Verify tolls.', destination: 'assets', records: [record] }] } },
+    { ...blocked, id: 'released', status: 'released', payee: { ...payee, name: 'Fixed version' } }];
+  render(<StatementQueue division={division} onResolve={onResolve} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Issues' }));
+  expect(await screen.findByText(/2 of 3 VDPs blocked/)).toBeInTheDocument();
+  expect(screen.queryByText('Fixed version')).not.toBeInTheDocument();
+  expect(screen.getByText(/Nov 16, 2026 – Nov 29, 2026/, { selector: 'strong' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open profile setup' }));
+  expect(onResolve).toHaveBeenCalledWith({ destination: 'contracting', payee, cycle, record: termsGap.records[0] });
+  fireEvent.change(screen.getByLabelText('Search issues'), { target: { value: 'TOLL-20' } });
+  expect(screen.getByText(/Independent recipient.*\$0.87/)).toBeInTheDocument();
+  expect(screen.queryByText('Missing rates')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open activity' }));
+  expect(onResolve).toHaveBeenCalledWith({ destination: 'assets', payee: operator, cycle, record });
+  fireEvent.change(screen.getByLabelText('Search issues'), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText('Severity'), { target: { value: 'warning' } });
+  expect(screen.getByText('Compare Monday hours.')).toBeInTheDocument();
+  expect(screen.queryByText('No dated assignment.')).not.toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([url]) => url.endsWith('statement-runs') || url.includes('/statements/'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Open VDP' }));
+  expect(await screen.findByRole('article', { name: 'Statement for Example Transit' })).toBeInTheDocument();
+});
+
+test.each(['fixed', 'warning', 'failed'])('Refresh data stays on Issues and reports a %s cycle', async outcome => {
+  rows = [blocked];
+  const originalFetch = global.fetch.getMockImplementation();
+  let run;
+  global.fetch.mockImplementation(async (url, options) => {
+    if (url.endsWith('statement-runs')) {
+      run = { id: 'cycle-refresh', running: true, refreshing: true, errors: [] };
+      return response({ run: clone(run) }, 202);
+    }
+    if (url.includes('statement-queue') && run) return response({ rows: clone(rows), run: clone(run) });
+    return originalFetch(url, options);
+  });
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Issues' }));
+  await screen.findByText('Missing rates');
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh data' }));
+  expect(await screen.findByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+  await screen.findByText('Syncing data…');
+  expect(screen.getByText('Missing rates')).toBeInTheDocument();
+  const posts = global.fetch.mock.calls.filter(([url]) => url.endsWith('statement-runs'));
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(posts[0][1].body)).toEqual({ cycleId: cycle.id, refresh: true });
+  if (outcome !== 'failed') rows = [{ ...readyRow, readiness: { ready: true, gaps: outcome === 'warning' ? [warning] : [] } }];
+  run = { ...run, running: false, changed: 1, errors: outcome === 'failed' ? [{ message: 'Source unavailable.' }] : [] };
+  fireEvent(window, new Event('focus'));
+  expect(await screen.findByRole('button', { name: 'Refresh data' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Issues' })).toHaveAttribute('aria-pressed', 'true');
+  if (outcome === 'failed') {
+    expect(screen.getByText('Source unavailable.')).toBeInTheDocument();
+    expect(screen.getByText('Missing rates')).toBeInTheDocument();
+    expect(screen.getByText(/Refresh incomplete/)).toBeInTheDocument();
+  } else {
+    expect(screen.queryByText('Missing rates')).not.toBeInTheDocument();
+    expect(screen.getByText(outcome === 'warning' ? /0 of 1 VDPs blocked/ : 'No open issues for this cycle.')).toBeInTheDocument();
+  }
+});
+
+test('a failed refresh request remains visible when polling succeeds', async () => {
+  rows = [blocked];
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Issues' }));
+  await screen.findByText('Missing rates');
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh data' }));
+  expect(await screen.findByText(/The sync could not be confirmed/)).toBeInTheDocument();
+  expect(screen.getByText(/Refresh incomplete/)).toBeInTheDocument();
+  expect(screen.getByText('Missing rates')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Refresh data' })).toBeEnabled();
+});
+
+test('view-only staff see stale draft issues without refresh or edit permissions', async () => {
+  rows = [{ ...readyRow, status: 'needs_refresh', holidaysChanged: true, readiness: { ready: false, gaps: [termsGap] } }];
+  render(<PermissionContext.Provider value={{ role: 'staff', permissions: ['statements.view'] }}>
+    <StatementQueue division={division} onResolve={jest.fn()} />
+  </PermissionContext.Provider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Issues' }));
+  expect(await screen.findByText('Holiday dates changed.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Open profile setup' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Refresh data' })).not.toBeInTheDocument();
+});
+
 test.each([
   [{ queued: true, phase: 'preparing' }, 'Holiday calculation queued behind the current calculation…'],
   [{ queued: false, phase: 'preparing' }, 'Loading stored cycle data…'],

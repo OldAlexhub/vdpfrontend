@@ -1,4 +1,5 @@
 import StatementGaps from './StatementGaps';
+import StatementIssues from './StatementIssues';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { usePermissions } from './Permissions';
@@ -32,18 +33,19 @@ const runProgress = run => run?.queued ? (run.kind === 'holiday' ? 'Holiday calc
 export default function StatementQueue({ division, onSessionExpired, onResolve }) {
   const can = usePermissions(), base = `/staff/divisions/${encodeURIComponent(division.id)}`;
   const [selection, setSelection] = useState(() => remembered(division.id));
-  const [options, setOptions] = useState(null), [queue, setQueue] = useState(null), [tab, setTab] = useState('vdps');
+  const [options, setOptions] = useState(null), [queue, setQueue] = useState(null), [tab, setTab] = useState(selection.showIssues ? 'issues' : 'vdps');
   const [selected, setSelected] = useState([]), [document, setDocument] = useState(null), [documentError, setDocumentError] = useState('');
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
   const [filter, setFilter] = useState('all'), [search, setSearch] = useState('');
   const [history, setHistory] = useState([]), [historyId, setHistoryId] = useState('');
   const [syncRequest, setSyncRequest] = useState(null);
+  const [refreshError, setRefreshError] = useState('');
   const [holidayOpen, setHolidayOpen] = useState(false);
   const canGenerate = can('statements.edit') || can('statements.review');
   const { cycleId = '', year = '', payeeKey = '' } = selection;
   const activeCycle = useRef(''); activeCycle.current = `${base}:${cycleId}`;
   const requestError = useRef(onSessionExpired); requestError.current = onSessionExpired;
-  useEffect(() => { try { sessionStorage.setItem(memoryKey(division.id), JSON.stringify(selection)); } catch { /* Optional selector memory. */ } }, [selection, division.id]);
+  useEffect(() => { try { sessionStorage.setItem(memoryKey(division.id), JSON.stringify({ ...selection, showIssues: tab === 'issues' })); } catch { /* Optional selector memory. */ } }, [selection, division.id, tab]);
   useEffect(() => {
     const controller = new AbortController(); setOptions(null);
     api(`${base}/statement-options?${new URLSearchParams({ view: 'queue', ...(year ? { year } : {}) })}`, { signal: controller.signal }).then(data => {
@@ -52,7 +54,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     }).catch(failure => { if (!controller.signal.aborted) { if (failure.status === 401) requestError.current?.(); else setError(failure.message); } });
     return () => controller.abort();
   }, [base, year]);
-  useEffect(() => { setQueue(null); setSelected([]); setNotice(''); setSyncRequest(null); setHolidayOpen(false); }, [base, cycleId]);
+  useEffect(() => { setQueue(null); setSelected([]); setNotice(''); setRefreshError(''); setSyncRequest(null); setHolidayOpen(false); }, [base, cycleId]);
   useEffect(() => {
     if (!/^VDP-\d{4}-\d{2}-\d{2}$/.test(cycleId)) return;
     let disposed = false, timer, inFlight = false;
@@ -74,15 +76,20 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   useEffect(() => {
     if (!syncRequest || syncRequest.base !== base || syncRequest.cycleId !== cycleId || !queue) return;
     if (!queue.run) {
-      setNotice('Sync was interrupted. Sync again to update this VDP.'); setSyncRequest(null); return;
+      setRefreshError(syncRequest.single ? 'Sync was interrupted. Sync again to update this VDP.' : 'Sync was interrupted. Please refresh this cycle again.');
+      setSyncRequest(null); return;
     }
     const result = queue.run.id === syncRequest.id ? queue.run : queue.run.completed?.find(run => run.id === syncRequest.id);
-    if (!result || result.running) return;
+    if (!result) {
+      if (!queue.run.running) { setRefreshError('Refresh could not be confirmed. Please try again.'); setSyncRequest(null); }
+      return;
+    }
+    if (result.running) return;
     setNotice(syncRequest.kind === 'holiday' ? holidayResult(result) : syncRequest.kind === 'hours'
       ? result.errors.length ? 'Hours correction saved. Recalculation needs attention.' : 'Contracted hours updated.' : syncResult(result));
     setSyncRequest(null);
   }, [base, cycleId, queue, syncRequest]);
-  const rows = queue?.rows || [], current = rows.find(row => `${row.payee.type}:${row.payee.id}` === payeeKey);
+  const rows = queue?.rows || [], current = tab === 'vdps' && rows.find(row => `${row.payee.type}:${row.payee.id}` === payeeKey);
   useEffect(() => { setHistoryId(''); setHistory([]); }, [cycleId, payeeKey]);
   useEffect(() => {
     if (!current?.id) return;
@@ -114,17 +121,22 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const push = entries => perform(() => api(base + '/statement-releases', { method: 'POST', body: JSON.stringify({ entries: entries.map(row => ({ statementId: row.id, reviewId: row.review.id })) }) }), `${entries.length} VDP${entries.length === 1 ? '' : 's'} pushed to provider portals.`);
   const recall = row => perform(() => api(`${base}/statement-releases/${row.release.id}/recall`, { method: 'POST', body: '{}' }), 'VDP pulled back from the provider portal.');
   async function refreshSource(cycle = cycleId, statementId) {
-    setTab('vdps'); setSelection(previous => ({ ...previous, cycleId: cycle, year: previous.cycleId === cycle ? previous.year : cycle.slice(4, 8) }));
+    if (tab !== 'issues') setTab('vdps');
+    setRefreshError('');
+    setSelection(previous => ({ ...previous, cycleId: cycle, year: previous.cycleId === cycle ? previous.year : cycle.slice(4, 8) }));
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await api(base + '/statement-runs', { method: 'POST', body: JSON.stringify({ cycleId: cycle, refresh: true, ...(statementId ? { statementId } : {}) }) });
       if (!result.run?.id) throw new Error('The sync could not be confirmed. Please try again.');
       if (activeCycle.current === `${base}:${cycle}`) {
-        setSyncRequest({ base, cycleId: cycle, id: result.run?.id });
+        setSyncRequest({ base, cycleId: cycle, id: result.run.id, single: !!statementId });
         if (result.run) setQueue(previous => previous ? { ...previous, run: result.run } : previous);
         setHistoryId('');
       }
-    } catch (failure) { if (failure.status === 401) requestError.current?.(); else setError(failure.message); }
+    } catch (failure) {
+      if (failure.status === 401) requestError.current?.();
+      else if (activeCycle.current === `${base}:${cycle}`) setRefreshError(failure.message);
+    }
     finally { setBusy(false); setRevision(value => value + 1); }
   }
   async function correctHours(input) {
@@ -140,13 +152,19 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const routeTo = (destination, record) => onResolve?.({ destination, payee: current.payee, cycle: current.cycle, ...(record ? { record } : {}) });
   return <section className="vdp-workspace" aria-label="VDP accounting workspace">
     <header className="vdp-heading"><div><h2>Statements</h2></div></header>
-    <div className="vdp-tabs" role="group" aria-label="Statement workspace sections"><button aria-pressed={tab === 'vdps'} onClick={() => setTab('vdps')}>VDPs</button><button aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>Provider questions</button></div>
+    <div className="vdp-tabs" role="group" aria-label="Statement workspace sections">
+      <button aria-pressed={tab === 'vdps'} onClick={() => setTab('vdps')}>VDPs</button>
+      <button aria-pressed={tab === 'issues'} onClick={() => setTab('issues')}>Issues</button>
+      <button aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>Provider questions</button>
+    </div>
     {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="statement-notice" role="status">{notice}</p>}
+    {refreshError && <p className="form-error" role="alert">{refreshError}</p>}
     {tab === 'questions' ? <StatementQuestions base={base} canReply={can('statements.respond')} onRefreshCycle={canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} /> : <>
       <div className="vdp-toolbar"><label>Year<select value={year || options?.asOf.slice(0, 4) || ''} onChange={event => setSelection({ year: event.target.value, cycleId: '', payeeKey: '' })}>{options ? Array.from({ length: Number(options.asOf.slice(0, 4)) - 2025 }, (_, index) => String(2026 + index)).map(value => <option key={value}>{value}</option>) : <option>Loading…</option>}</select></label>
         <label>Pay cycle<select value={cycleId} onChange={event => setSelection(previous => ({ ...previous, cycleId: event.target.value, payeeKey: '' }))}><option value="">Choose a completed cycle</option>{options?.cycles.slice().reverse().map(row => <option key={row.id} value={row.id}>{statementDate(row.startDate)} – {statementDate(row.endDate)}</option>)}</select></label>
-        {canGenerate && !current && <button disabled={busy || !cycleId || syncing} onClick={() => refreshSource()}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
-        {canGenerate && division.code === 'DIV_13' && <button disabled={busy || !options?.cycles.some(row => row.id === cycleId) || syncing} onClick={() => setHolidayOpen(true)}>Holiday calculation</button>}
+        {canGenerate && tab === 'issues' && <button className="statement-primary" disabled={busy || !cycleId || syncing || queue?.run?.running} onClick={() => refreshSource()}>{syncing || busy ? 'Refreshing…' : 'Refresh data'}</button>}
+        {canGenerate && tab === 'vdps' && !current && <button disabled={busy || !cycleId || syncing} onClick={() => refreshSource()}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
+        {canGenerate && tab === 'vdps' && division.code === 'DIV_13' && <button disabled={busy || !options?.cycles.some(row => row.id === cycleId) || syncing} onClick={() => setHolidayOpen(true)}>Holiday calculation</button>}
         {syncing || queue?.run?.running ? <span role="status">{runProgress(queue?.run)}</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
       </div>
       {holidayOpen && <HolidayCalculation base={base} cycle={options.cycles.find(row => row.id === cycleId)} onClose={() => setHolidayOpen(false)} onSessionExpired={onSessionExpired} onSubmitted={result => {
@@ -157,7 +175,13 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       {queue?.run?.errors.map((row, index) => <p className="form-error" key={index}>{row.payee?.name ? `${row.payee.name}: ` : ''}{row.message}</p>)}
       {options && !options.cycles.length && <p>No completed cycles are available in this year.</p>}
       {!queue && cycleId && <p role="status">Loading automatic VDPs…</p>}
-      {current ? <><div className="vdp-toolbar"><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: '' }))}>← All VDPs</button><strong>{current.payee.name}</strong><span className={`vdp-status vdp-status-${current.status}`}>{statusLabel(current, division)}</span>
+      {tab === 'issues' ? queue && <StatementIssues key={cycleId} rows={rows} onResolve={onResolve} can={can}
+        pending={busy || syncing || queue.run?.running} failed={!!error || !!refreshError || !!queue.run?.errors?.length}
+        onOpen={row => {
+          setHistoryId('');
+          setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }));
+          setTab('vdps');
+        }} /> : current ? <><div className="vdp-toolbar"><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: '' }))}>← All VDPs</button><strong>{current.payee.name}</strong><span className={`vdp-status vdp-status-${current.status}`}>{statusLabel(current, division)}</span>
         {canGenerate && <button disabled={busy || syncing} onClick={() => refreshSource(cycleId, current.id)}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
         {can('statements.review') && !current.review && !showingHistory && <button className="statement-primary" disabled={busy || syncing || !current.readiness.ready || !!queue?.run?.running || document?.id !== current.id || document?.contentHash !== current.contentHash || !!documentError} onClick={() => review(current)}>Mark reviewed</button>}
         {can('statements.release') && pushable(current) && !showingHistory && <button className="statement-primary" disabled={busy || syncing || !!queue?.run?.running || document?.id !== current.id || document?.contentHash !== current.contentHash || !!documentError} onClick={() => push([current])}>Push to provider</button>}
