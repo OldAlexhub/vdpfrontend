@@ -6,6 +6,50 @@ const cycleLabel = row => day(row.startDate) + ' – ' + day(row.endDate) + ', '
 const status = row => row.finalized ? 'Finalized' : 'Not Finalized';
 const pageSize = 30;
 
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return [hours && hours + ' hr', rest && rest + ' min'].filter(Boolean).join(' ');
+}
+
+function WeeklyTui({ week, asOf }) {
+  const { milestones = [], hours, target, attainment } = week;
+  const dates = day(week.from) + ' – ' + day(week.to);
+  const closed = week.to < asOf;
+  const next = milestones.find(item => item.reached === false);
+  const top = milestones.at(-1)?.reached;
+  const known = Number.isFinite(attainment);
+  // Avoid displaying 90.0% just below a 90% threshold.
+  const roundedUp = next && Number((attainment * 100).toFixed(1)) >= next.minPercent;
+  const progress = roundedUp ? '<' + next.minPercent + '%' : percent(attainment);
+  return <section className="report-week" aria-label={'TUI for ' + dates}>
+    <div className="tui-week-heading">
+      <h4>{dates}</h4>
+      <span className={top ? 'tui-top' : ''}>{top ? 'Top tier reached' : week.tier}</span>
+    </div>
+    <div className="tui-week-total">
+      <strong>{known ? progress : 'Pending'}</strong>
+      <span>{quantity(hours)} of {quantity(target)} qualifying hours</span>
+    </div>
+    {known && <div className="tui-track" role="progressbar" aria-label={'Weekly TUI for ' + dates}
+      aria-valuenow={Math.min(100, attainment * 100)} aria-valuetext={progress}>
+      <span style={{ width: Math.min(100, attainment * 100) + '%' }} />
+      {milestones.map(item => <i key={item.minPercent} className={item.reached ? 'reached' : ''}
+        style={{ left: item.minPercent + '%' }} />)}
+    </div>}
+    {milestones.length > 0 && <ol className="tui-milestones" aria-label="TUI tier milestones">
+      {milestones.map(item => {
+        const upcoming = item === next && !closed;
+        return <li key={item.minPercent} className={item.reached ? 'reached' : upcoming ? 'upcoming' : ''}>
+          <strong>{item.minPercent}% tier</strong>
+          <span>{Number.isFinite(item.requiredHours) ? quantity(item.requiredHours) + ' hr' : 'Target pending'}</span>
+          <b>{item.reached ? '✓ Reached' : item.reached == null ? 'Pending'
+            : (upcoming ? 'Next · ' : '') + duration(item.remainingMinutes) + (closed ? ' short' : ' to go')}</b>
+        </li>;
+      })}
+    </ol>}
+  </section>;
+}
+
 function Analytics({ data }) {
   const dated = new Map();
   for (const row of data.rows.filter(service)) {
@@ -22,14 +66,10 @@ function Analytics({ data }) {
       <Breakdown title="Trip income by operator" format={money}
         rows={(data.byOperator || []).map(row => ({ label: row.name, value: row.incomeCents }))} />
     </div>
-    <section className="report-standards"><h3>Weekly TUI progress</h3>
-      {data.weekly.map(week => <div className="report-week" key={week.from}>
-        <strong>{day(week.from)} – {day(week.to)}</strong>
-        <span>{quantity(week.hours)} of {quantity(week.target)} qualifying hours</span>
-        {Number.isFinite(week.attainment) ? <progress max="1" value={week.attainment} aria-label={'TUI for ' + day(week.from)} /> : <span>Awaiting inputs</span>}
-        <strong>{percent(week.attainment)}</strong><span>{week.tier}</span>
-      </div>)}
-      <p>{data.weekly.length ? 'Trip income includes the core fare and any earned TUI increase. Weekly eligibility can change as more service is reported.'
+    <section className="report-standards"><h3>Weekly TUI milestones</h3>
+      <div className="tui-weeks">{data.weekly.map(week =>
+        <WeeklyTui key={week.from} week={week} asOf={data.asOf || data.through} />)}</div>
+      <p>{data.weekly.length ? 'Each week has its own qualifying hours target. Time remaining rounds up to the next minute. Tier eligibility can change as more service is reported.'
         : 'Weekly TUI information is unavailable for this cycle.'}</p>
     </section>
   </>;

@@ -11,7 +11,9 @@ const entry = { date: '2026-12-01', operator: 'Casey', kind: 'trip', reference: 
 const data = { profile, profiles: [{ key: profile }], division, provider, cycle, cycles: [cycle], completedTrips: 1,
   through: '2026-12-05', previous: [], version: 'first', incomeCents: 1820, adjustmentsCents: 0, subtotalCents: 1820,
   rows: [entry, { kind: 'adjustment', date: entry.date, label: 'Toll', treatment: 'expense', amountCents: 250, finalized: true }],
-  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, hours: 46, tier: '90% TUI tier' }] };
+  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, hours: 46, tier: '90% TUI tier',
+    milestones: [{ minPercent: 90, requiredHours: 45, reached: true, remainingMinutes: 0 },
+      { minPercent: 98, requiredHours: 49, reached: false, remainingMinutes: 180 }] }] };
 const ok = body => ({ ok: true, status: 200, json: async () => body });
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
@@ -30,10 +32,33 @@ test('financials separates pushed and estimated amounts and has trip and weekly 
   expect(screen.getByText('Toll')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Charts & analytics' }));
   expect(screen.getByText('92.0%')).toBeInTheDocument();
+  expect(screen.getByText('45 hr')).toBeInTheDocument();
+  expect(screen.getByText('✓ Reached')).toBeInTheDocument();
+  expect(screen.getByText('Next · 3 hr to go')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '92');
   expect(screen.getByRole('button', { name: 'Dec 1 · $18.20' })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Daily trip income metric'), { target: { value: 'incentiveCents' } });
   expect(screen.getByRole('button', { name: 'Dec 1 · $1.30' })).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('TUI milestones distinguish past shortfalls, incomplete clocks and the highest tier', async () => {
+  const week = data.weekly[0];
+  const pending = { ...week, from: '2026-12-07', to: cycle.endDate, attainment: null, tier: 'Eligibility review',
+    milestones: week.milestones.map(item => ({ ...item, reached: null, remainingMinutes: null })) };
+  global.fetch = jest.fn().mockResolvedValueOnce(ok({ ...data, asOf: '2026-12-11', weekly: [week, pending] }))
+    .mockResolvedValueOnce(ok({ ...data, weekly: [{ ...week, attainment: .98, hours: 49, tier: '98% TUI tier',
+      milestones: week.milestones.map(item => ({ ...item, reached: true, remainingMinutes: 0 })) }] }));
+  render(<ProviderFinancials />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Charts & analytics' }));
+  expect(screen.getByText('3 hr short')).toBeInTheDocument();
+  expect(screen.queryByText(/to go/)).not.toBeInTheDocument();
+  const incomplete = within(screen.getByRole('region', { name: 'TUI for Dec 7 – Dec 13' }));
+  expect(incomplete.queryByRole('progressbar')).not.toBeInTheDocument();
+  expect(incomplete.queryByText(/Reached/)).not.toBeInTheDocument();
+  fireEvent.focus(window);
+  expect(await screen.findByText('Top tier reached')).toBeInTheDocument();
+  expect(screen.getAllByText('✓ Reached')).toHaveLength(2);
 });
 
 test('version polls retain the last report on errors, then pick up an accounting push', async () => {
