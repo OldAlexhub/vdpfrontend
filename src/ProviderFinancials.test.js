@@ -1,0 +1,92 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import ProviderFinancials from './ProviderFinancials';
+import ProviderPortal from './ProviderPortal';
+
+const division = { id: 'd', name: 'Austin', timezone: 'America/Chicago' };
+const provider = { id: 'p', name: 'Transit', summary: { completedTrips: 1 } };
+const cycle = { id: 'VDP-2026-11-30', startDate: '2026-11-30', endDate: '2026-12-13' };
+const profile = 'd:p';
+const entry = { date: '2026-12-01', operator: 'Casey', kind: 'trip', reference: '00342', route: '301',
+  coreCents: 1690, incentiveCents: 130, amountCents: 1820, tier: 90, miles: 4, finalized: false };
+const data = { profile, profiles: [{ key: profile }], division, provider, cycle, cycles: [cycle], completedTrips: 1,
+  through: '2026-12-05', previous: [], version: 'first', incomeCents: 1820, adjustmentsCents: 0, subtotalCents: 1820,
+  rows: [entry, { kind: 'adjustment', date: entry.date, label: 'Toll', treatment: 'expense', amountCents: 250, finalized: true }],
+  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, hours: 46, tier: '90% TUI tier' }] };
+const ok = body => ({ ok: true, status: 200, json: async () => body });
+afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+
+test('financials separates pushed and estimated amounts and has trip and weekly analytics', async () => {
+  global.fetch = jest.fn(async () => ok({ ...data, pushedAt: '2026-12-04T17:00:00Z',
+    previous: [{ ...entry, amountCents: 1690, incentiveCents: 0, finalized: true }] }));
+  render(<ProviderFinancials />);
+  const region = await screen.findByRole('region', { name: 'Trip earnings' });
+  expect(within(region).getByText('00342')).toBeInTheDocument();
+  expect(within(region).getByText('Not Finalized')).toBeInTheDocument();
+  expect(within(region).getByText('$18.20')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Accounting status'), { target: { value: 'final' } });
+  expect(within(region).getByText('Finalized')).toBeInTheDocument();
+  expect(within(region).queryByText('$18.20')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Adjustments & leases' }));
+  expect(screen.getByText('Toll')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Charts & analytics' }));
+  expect(screen.getByText('92.0%')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Dec 1 · $18.20' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Daily trip income metric'), { target: { value: 'incentiveCents' } });
+  expect(screen.getByRole('button', { name: 'Dec 1 · $1.30' })).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('version polls retain the last report on errors, then pick up an accounting push', async () => {
+  jest.useFakeTimers();
+  global.fetch = jest.fn().mockResolvedValueOnce(ok(data)).mockResolvedValueOnce(ok({ unchanged: true }))
+    .mockRejectedValueOnce(new Error('temporary outage')).mockResolvedValueOnce(ok({ ...data, version: 'next',
+      pushedAt: '2026-12-05T10:00:00Z', rows: [{ ...entry, finalized: true }] }));
+  render(<ProviderFinancials />);
+  const region = await screen.findByRole('region', { name: 'Trip earnings' });
+  const tick = () => act(async () => { jest.advanceTimersByTime(60000); });
+  await tick();
+  expect(global.fetch.mock.calls[1][0]).toContain('version=first');
+  await tick();
+  expect(screen.getByRole('alert')).toHaveTextContent('last available report');
+  expect(within(region).getByText('Not Finalized')).toBeInTheDocument();
+  await tick();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(within(region).getByText('Finalized')).toBeInTheDocument();
+});
+
+test('an adjustment interruption preserves estimates, but a recall or loss of access drops stale finalized lines', async () => {
+  jest.useFakeTimers();
+  const released = { ...data, rows: [{ ...entry, finalized: true }], pushedAt: '2026-12-05T10:00:00Z' };
+  global.fetch = jest.fn().mockResolvedValueOnce(ok(released))
+    .mockResolvedValueOnce(ok({ ...released, unavailable: true, rows: [], version: null }))
+    .mockResolvedValueOnce(ok({ ...data, unavailable: true, version: null, pushedAt: null }))
+    .mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ message: 'Access removed.' }) });
+  render(<ProviderFinancials />);
+  const region = await screen.findByRole('region', { name: 'Trip earnings' });
+  const tick = () => act(async () => { jest.advanceTimersByTime(60000); });
+  await tick();
+  expect(screen.getByRole('alert')).toHaveTextContent('last available report');
+  expect(within(region).getByText('Finalized')).toBeInTheDocument();
+  await tick();
+  expect(within(region).getByText('Not Finalized')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  await tick();
+  expect(screen.queryByText('00342')).not.toBeInTheDocument();
+});
+
+test('three provider workspaces keep performance and financials available before delivery', async () => {
+  global.fetch = jest.fn(async url => {
+    if (url.endsWith('/profile')) return ok({ profiles: [{ division, provider }] });
+    if (url.includes('/performance?')) return ok({ ...data, operators: [], period: { from: cycle.startDate, to: data.through },
+      daily: [{ date: entry.date, completedTrips: 1 }], standards: { pickupWindowMinutes: 23 } });
+    return ok(data);
+  });
+  render(<ProviderPortal user={{ role: 'provider', displayName: 'Transit' }} />);
+  const nav = await screen.findByRole('group', { name: 'Provider workspace' });
+  expect(within(nav).getAllByRole('button').map(button => button.textContent)).toEqual(['Performance', 'Financials', 'VDP Statements']);
+  fireEvent.click(await screen.findByRole('button', { name: 'Charts & analytics' }));
+  expect(screen.getByText('23 min')).toBeInTheDocument();
+  fireEvent.click(within(nav).getByRole('button', { name: 'Financials' }));
+  await waitFor(() => expect(screen.getByText('00342')).toBeInTheDocument());
+  expect(global.fetch.mock.calls.some(([url]) => url.includes('/statements'))).toBe(false);
+});

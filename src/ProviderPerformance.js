@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { api } from './api';
+import { useState } from 'react';
+import { Breakdown, ReportPages, ReportStatus, ReportTable, ReportTabs, TrendChart, clock, day, quantity, percent as ratio, useProviderReport } from './ProviderReports';
 import './DivisionWorkspace.css';
 
 const number = value => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'Pending';
@@ -59,28 +59,80 @@ function OperatorPerformance({ operators, uber, selected, onSelect }) {
   </>;
 }
 
-export default function ProviderPerformance({ onSessionExpired }) {
-  const [query, setQuery] = useState({}), [dates, setDates] = useState({ from: '', to: '' });
+function TripRows({ report, operator, onSessionExpired }) {
+  const [page, setPage] = useState(1);
+  const result = useProviderReport('/provider/performance/trips', { profile: report.profile, ...report.period, operator, page }, onSessionExpired);
+  const { data } = result;
+  const time = (value, fallback) => clock(value, report.division.timezone, fallback);
+  return <>
+    <ReportStatus {...result} label="trip details" />
+    {data && (data.trips.length ? <>
+      <ReportTable title="Operator trip records" rows={data.trips}
+        headers={['Service date', 'Trip', 'Route', 'Requested', 'Scheduled', 'Pickup', 'Drop-off', 'Miles', 'Status']}
+        cells={row => [day(row.date), row.reference, row.route, time(row.requestedAt), time(row.scheduledAt, row.scheduledTime),
+          time(row.pickupAt, row.pickupTime), time(row.dropoffAt, row.dropoffTime), quantity(row.miles), row.status]} />
+      <ReportPages {...data} onChange={setPage} />
+    </> : <p className="provider-empty">No individual trip records available for these dates.</p>)}
+  </>;
+}
+
+function PerformanceTrips({ report, onSessionExpired }) {
+  const operators = report.operators.filter(row => !row.pending);
+  const [selected, setSelected] = useState('');
+  const operator = operators.find(row => row.id === selected) || operators[0];
+  if (!operator) return <p className="provider-empty">No active operators.</p>;
+  return <>
+    <div className="report-controls"><label>Operator<select value={operator.id} onChange={event => setSelected(event.target.value)}>
+      {operators.map(row => <option value={row.id} key={row.id}>{row.name}</option>)}
+    </select></label>{report.division.timezone && <span>Local times · {report.division.timezone}</span>}</div>
+    <TripRows key={operator.id} report={report} operator={operator.id} onSessionExpired={onSessionExpired} />
+  </>;
+}
+
+function PerformanceAnalytics({ data }) {
+  const summary = data.provider.summary, standards = data.standards || {};
+  const minutes = value => Number.isInteger(value) ? value + ' min' : 'Not reported';
+  const operators = data.operators.filter(row => !row.pending && Number.isFinite(row.summary?.completedTrips))
+    .map(row => ({ label: row.name, value: row.summary.completedTrips })).sort((a, b) => b.value - a.value);
+  return <>
+    <div className="report-analytics">
+      <TrendChart title="Daily performance" rows={data.daily || []} choices={[
+        ['completedTrips', 'Completed trips', quantity], ['otpPct', 'On-time performance', ratio],
+        ['revenueHours', 'System utilization hours', quantity], ['lateToFirst', 'Late to first', quantity],
+        ['lateDeploy', 'Late deploy', quantity], ['closures', 'Route closures', quantity],
+      ]} />
+      <Breakdown title="Completed trips by operator" rows={operators} format={quantity} />
+    </div>
+    <section className="report-standards"><h3>Compass standards · {data.division.name}</h3>
+      <dl>{[['Pickup window', minutes(standards.pickupWindowMinutes)], ['Late to first grace', minutes(standards.lateToFirstGraceMinutes)],
+        ['Late deploy grace', minutes(standards.lateDeployGraceMinutes)],
+        ['On-time / eligible pickups', summary.otpEligible > 0 ? (summary.otpEstimated ? 'Estimated · ' : '') + quantity(summary.otpOnTime) + ' / ' + quantity(summary.otpEligible) : 'Not reported'],
+      ].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <p>Compass supplies on-time performance. Pivit uses requested pickup time plus the division window.
+        {standards.sparePickupOtpPopulation && ' Spare uses the published window end for ' + (standards.sparePickupOtpPopulation === 'arrive_by_pickups' ? 'arrive-by pickups.' : 'all pickups.')}</p>
+    </section>
+  </>;
+}
+
+export default function ProviderPerformance({ onSessionExpired, profile, onProfile }) {
+  const [query, setQuery] = useState(profile ? { profile } : {}), [editedDates, setDates] = useState(null);
   const [activity, setActivity] = useState(null);
-  const [data, setData] = useState(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController(); setData(null); setError('');
-    api('/provider/performance?' + new URLSearchParams(query), { signal: controller.signal }).then(result => {
-      if (!controller.signal.aborted) { setData(result); setDates(result.period); }
-    }).catch(failure => { if (!controller.signal.aborted) { if (failure.status === 401) onSessionExpired?.(); else setError(failure.message); } });
-    return () => controller.abort();
-  }, [query, retry, onSessionExpired]);
+  const select = key => { setDates(null); setActivity(null); onProfile?.(key); setQuery(key ? { profile: key } : {}); };
+  const [tab, setTab] = useState('operators');
+  const result = useProviderReport('/provider/performance', query, onSessionExpired);
+  const { data } = result, dates = editedDates || data?.period;
   const uber = data?.division.serviceType === 'uber';
   return <section className="provider-performance" aria-label="Your performance"><div className="provider-section-heading"><h2>Performance</h2><p>Available throughout the cycle, before your VDP is released.</p></div>
-    {error && <p role="alert" className="form-error">{error} <button onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
-    {!data && !error && <p role="status" className="provider-empty">Loading performance…</p>}
+    <ReportStatus {...result} label="performance" reset={Object.keys(query).length ? () => select(null) : null} />
     {data && <><form className="vdp-toolbar provider-performance-filters" onSubmit={event => { event.preventDefault(); setQuery({ profile: data.profile, ...dates }); }}>
-      {data.profiles.length > 1 && <label>Profile<select value={data.profile} onChange={event => { setActivity(null); setQuery({ profile: event.target.value }); }}>{data.profiles.map(row => <option key={row.key} value={row.key}>{row.divisionName}</option>)}</select></label>}
-      <label>From<input type="date" required value={dates.from} onChange={event => setDates({ ...dates, from: event.target.value })} /></label>
-      <label>Through<input type="date" required value={dates.to} onChange={event => setDates({ ...dates, to: event.target.value })} /></label><button className="provider-primary">Show performance</button>
+      {data.profiles.length > 1 && <label>Profile<select value={data.profile} onChange={event => select(event.target.value)}>{data.profiles.map(row => <option key={row.key} value={row.key}>{row.name} · {row.divisionName}</option>)}</select></label>}
+      <label>From<input type="date" required min={data.range?.from} max={dates.to || data.range?.to} value={dates.from} onChange={event => setDates({ ...dates, from: event.target.value })} /></label>
+      <label>Through<input type="date" required min={dates.from || data.range?.from} max={data.range?.to} value={dates.to} onChange={event => setDates({ ...dates, to: event.target.value })} /></label><button className="provider-primary">Show performance</button>
     </form><h3 className="provider-report-context">{data.provider.name} · {data.division.name}</h3>
     <div className="provider-metrics">{metrics(data.provider.summary, uber).map(([label, value, ratio]) => <div key={label}><span>{label}</span><strong>{ratio ? percent(value) : number(value)}</strong></div>)}</div>
     {(uber ? Object.values(data.provider.summary?.uber?.missingInputs || {}).some(value => value > 0) : data.provider.summary?.otpMissingRecords > 0 || data.provider.summary?.otpEstimated) && <p className="provider-coverage">Partial metric coverage</p>}
-    <OperatorPerformance operators={data.operators} uber={uber} selected={activity} onSelect={setActivity} /></>}
+    {!uber && <ReportTabs label="Performance reports" choices={[['operators', 'Operators'], ['trips', 'Trip details'], ['analytics', 'Charts & analytics']]} value={tab} onChange={setTab} />}
+    {uber || tab === 'operators' ? <OperatorPerformance operators={data.operators} uber={uber} selected={activity} onSelect={setActivity} />
+      : tab === 'trips' ? <PerformanceTrips report={data} onSessionExpired={onSessionExpired} /> : <PerformanceAnalytics data={data} />}</>}
   </section>;
 }
