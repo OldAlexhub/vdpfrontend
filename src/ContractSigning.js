@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, apiUrl } from './api';
-import { documentUrl } from './documents';
+import { api } from './api';
+import ContractDocument from './ContractDocument';
 import ContractFields from './ContractFields';
 import ContractTable, { ContractRow } from './ContractTable';
 import ContractIntroVideo from './ContractIntroVideo';
@@ -49,9 +49,9 @@ export default function ContractSigning({ token }) {
     {error && <p className="form-error" role="alert">{error}</p>}{!contract&&!error&&<p role="status">Loading your contract…</p>}
     {showIntroduction && <ContractIntroVideo key={videoKey} policy={policy} onContinue={(completion) => setIntroduction({ key: videoKey, completion })} />}
     {contract&&doc&&!showIntroduction&&<><div className="contract-document-tabs">{contract.documents.map((row)=><button key={row.id} disabled={row.locked} aria-pressed={row.id===doc.id} onClick={()=>setSelected(row.id)}>{row.branch==='serviceagreement'?'Service agreement':'Schedule A'} · {row.status.replaceAll('_',' ')}</button>)}</div>
-      <a href={documentUrl(`${base}/documents/${doc.id}/pdf?version=${contract.version}`)} target="_blank" rel="noreferrer">Open full document and entered terms</a>
-      <iframe className="contract-pdf" title={doc.name} src={apiUrl(`${base}/documents/${doc.id}/pdf?version=${contract.version}`)} />
+      <ContractDocument base={`${base}/documents/${doc.id}`} doc={doc} version={contract.version}>
       {doc.status==='awaiting_contractor'&&!doc.locked ? <ContractSignature key={`${doc.id}:${contract.version}`} contract={contract} doc={doc} party="contractor" base={base} introVideo={introduction?.key === videoKey ? introduction.completion : null} onSaved={(value)=>{setContract(value);setSelected('');}} /> : <p className="contract-notice">{doc.status==='completed'?'This document is complete. You can download the signed copy above.':'Your signature is recorded. Awaiting Big Star countersignature.'}</p>}
+      </ContractDocument>
     </>}
   </main>;
 }

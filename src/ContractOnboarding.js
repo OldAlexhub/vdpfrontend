@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, apiUrl } from './api';
-import { documentUrl } from './documents';
+import { api } from './api';
+import ContractDocument from './ContractDocument';
 import { usePermissions } from './Permissions';
 import { contractDraft } from './EngineVersions';
 import ProfileContractFields from './ProfileContractFields';
@@ -65,8 +65,8 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
       {[['company','Legal name'],['signerName','Signer full name'],['title','Signer title'],['email','Email'],['phone','Phone']].map(([key,text]) => <ContractRow key={key} label={text}>{id => <input aria-labelledby={id} type={key === 'email' ? 'email' : 'text'} required={['company','signerName'].includes(key)} maxLength={key === 'phone' ? 40 : key === 'title' ? 80 : 160} value={person[key]} onChange={event => setPerson({ ...person, [key]: event.target.value })} />}</ContractRow>)}
     </ContractTable>
     {!data ? (error ? <button type="button" onClick={() => setOptionsAttempt(attempt => attempt + 1)}>Retry contract options</button> : <p role="status">Loading contract options…</p>) : <fieldset disabled={busy}>
-      <ContractTable label="Contract documents"><ContractRow label="Schedule A">{id => <select aria-labelledby={id} required value={schedule?.id || ''} onChange={event => { setScheduleId(event.target.value); setAgreementId(''); }}><option value="">Choose a Schedule A</option>{schedules.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</ContractRow>
-        <ContractRow label="Service Agreement">{id => <select aria-labelledby={id} required value={agreement?.id || ''} onChange={event => setAgreementId(event.target.value)}><option value="">Choose a matching agreement</option>{agreements.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</ContractRow>
+      <ContractTable label="Contract documents"><ContractRow label="Schedule A">{id => schedules.length===1 ? <span>{schedule.name}</span> : <select aria-labelledby={id} required value={schedule?.id || ''} onChange={event => { setScheduleId(event.target.value); setAgreementId(''); }}><option value="">Choose a Schedule A</option>{schedules.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</ContractRow>
+        <ContractRow label="Service Agreement">{id => agreements.length===1 ? <span>{agreement.name}</span> : <select aria-labelledby={id} required value={agreement?.id || ''} onChange={event => setAgreementId(event.target.value)}><option value="">Choose a matching agreement</option>{agreements.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</ContractRow>
       </ContractTable>
       {!schedules.length && <p role="status">No reviewed Schedule A is available. Review the built-in template fields first.</p>}
       {documents.map(template => {
@@ -76,7 +76,7 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
         return <section key={template.id} className="profile-contracts"><h4>{branchLabel(template.branch)}</h4>
           <ProfileContractFields preparing draft={draft} setDraft={setDraft} term={term} rateField={(index,key,value) => term('rates',draft.terms.rates.map((row,i) => i === index ? { ...row, [key]: value } : row))} isSchedule={template.branch === 'schedulea'} today={today} fuelBenchmarks={data.view.fuelBenchmarks || []} divisionId={division.id} on={on} onSessionExpired={onSessionExpired} routeOptions={data.contractRoutes} onRefreshRoutes={refreshRoutes} />
           <ContractFields fields={template.fields.filter(field=>template.branch!=='schedulea'||(field.key!=='contract_hours_per_week'&&!/^incentives\.\d+\.(number|days|start|end)$/.test(field.key)))} values={values[template.id] || {}} onChange={next => setValues(previous => ({ ...previous, [template.id]: next }))} known={{ 'contract.effectiveDate': on, 'contractor.company': person.company }} />
-          <details className="contract-extra"><summary>Preview document</summary><iframe className="contract-pdf" title={`${branchLabel(template.branch)} template`} src={apiUrl(`${base}/templates/${template.id}/pdf`)} /></details>
+          <details className="contract-extra"><summary>Preview document</summary><ContractDocument base={`${base}/templates/${template.id}`} doc={template} /></details>
         </section>;
       })}
       <button className="contract-primary" disabled={busy || !schedule || !agreement || !routesReady}>{busy ? 'Preparing…' : 'Prepare signing package'}</button>
@@ -103,10 +103,10 @@ function ContractRecord({ base, contractId, onBack, onRefresh, onSessionExpired 
       {contract.status==='awaiting_contractor'&&<div className="contract-link"><label>Private signing link<input readOnly value={link} onFocus={event=>event.target.select()} /></label><button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopied(true);}catch{setError('Select and copy the signing link.');}}}>{copied?'Copied':'Copy signing link'}</button></div>}
       {contract.profileSync?.status==='needs_review'&&<p className="form-error" role="alert">{contract.profileSync.message}</p>}
       <div className="contract-document-tabs">{contract.documents.map(row=><button key={row.id} aria-pressed={row.id===doc?.id} onClick={()=>setSelected(row.id)}>{branchLabel(row.branch)} · {label(row.status)}</button>)}</div>
-      {doc&&<><a href={documentUrl(`${base}/contracts/${contract.id}/documents/${doc.id}/pdf?version=${contract.version}`)} target="_blank" rel="noreferrer">Open {doc.status==='completed'?'signed document':'document and entered terms'}</a><iframe title={doc.name} className="contract-pdf" src={apiUrl(`${base}/contracts/${contract.id}/documents/${doc.id}/pdf?version=${contract.version}`)} />
+      {doc&&<ContractDocument base={`${base}/contracts/${contract.id}/documents/${doc.id}`} doc={doc} version={contract.version}>
         {can('contracts.edit')&&contract.status!=='voided'&&doc.status==='awaiting_countersign'&&!locked&&<ContractSignature key={`${doc.id}:${contract.version}`} contract={contract} doc={doc} party="countersigner" base={`${base}/contracts/${contract.id}`} onSaved={saved} onSessionExpired={onSessionExpired} />}
         {locked&&doc.status==='awaiting_countersign'&&<p>Complete the Service Agreement countersignature first.</p>}
-      </>}
+      </ContractDocument>}
       {can('contracts.edit')&&!['completed','voided'].includes(contract.status)&&<details className="contract-extra"><summary>Withdraw this package</summary><button onClick={async()=>{try{saved(await api(`${base}/contracts/${contract.id}/void`,{method:'POST',body:JSON.stringify({expectedVersion:contract.version})}));}catch(error){failure(error,onSessionExpired,setError);}}}>Withdraw signing link</button></details>}
       <details className="contract-extra"><summary>Signing history</summary>{contract.events.map((event,index)=><p key={index}>{new Date(event.at).toLocaleString()} · {event.actor} · {event.type}</p>)}</details>
     </>}
