@@ -98,7 +98,7 @@ export default function Invoicing({division,onSessionExpired}) {
       const result=await api(base,{method:'POST',body:JSON.stringify({input,sourceHash:evidence.hash,expectedId:latestId})});
       setInput(result.input);setEvidence(result.evidence);setSaved(result);setEditing(false);setDirty(false);
       setCatalog(previous=>({...previous,invoices:[...previous.invoices,{id:result.id,month:result.input.month,invoiceNumber:result.input.invoiceNumber,version:result.version,ready:result.ready,totalCents:result.totalCents,createdAt:result.createdAt}]}));
-      setNotice(`Version ${result.version} saved${result.ready?' and ready to export':'. Complete the remaining review items to export'}.`);
+      setNotice(`Version ${result.version} saved. ${result.ready?'Review complete.':'Review items remain.'}`);
     }catch(err){fail(err);}finally{setBusy('');}
   }
   async function openVersion(id) {
@@ -110,9 +110,19 @@ export default function Invoicing({division,onSessionExpired}) {
   async function download() {
     setBusy('Exporting workbook');setError('');
     try {
-      const response=await fetch(apiUrl(`${base}/${saved.id}/export`),{credentials:apiCredentials});
+      const path=editing ? base+'/export' : base+'/'+saved.id+'/export';
+      const response=await fetch(apiUrl(path),{credentials:apiCredentials,...(editing ? {
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input,sourceHash:evidence.hash}),
+      } : {})});
       if(!response.ok){const body=await response.json();const err=new Error(body.message);err.status=response.status;throw err;}
-      const url=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');anchor.href=url;anchor.download=`DIV13-Invoice-${month}-v${saved.version}.xlsx`;document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const url=URL.createObjectURL(await response.blob());
+      const anchor=document.createElement('a');
+      anchor.href=url;
+      anchor.download='DIV13-Invoice-'+month+(editing?'':'-v'+saved.version)+'.xlsx';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(URL.revokeObjectURL.bind(URL,url),1000);
     }catch(err){fail(err);}finally{setBusy('');}
   }
   const locked=!editing||!!busy;
@@ -135,21 +145,21 @@ export default function Invoicing({division,onSessionExpired}) {
   }
   return <section className="invoicing" aria-label="Division 13 invoicing">
     <div className="invoice-heading"><div><h2>Invoicing</h2><p>CapMetro overflow service · Division 13</p></div>{catalog?.months.length>0&&<label>Service month<select aria-label="Invoice month" disabled={!!busy||dirty} value={month} onChange={event=>openMonth(event.target.value)}>{catalog.months.map(value=><option value={value} key={value}>{monthLabel(value)}</option>)}</select></label>}</div>
-    <p className="invoice-muted">Checks for source updates every minute while open and when you return to this window. Manual corrections are retained.</p>
+    <p className="invoice-muted">Download the four invoice tabs at any time. Missing or incomplete figures stay blank.</p>
     {sourceNotice&&<p className="invoice-notice" role="status">{sourceNotice}</p>}
     {error&&<p className="form-error" role="alert">{error}{!input&&month&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Try again</button>}</p>}{notice&&<p className="invoice-notice" role="status">{notice}</p>}{busy&&<p role="status">{busy}…</p>}
     {!catalog&&!error&&!busy&&<p role="status">Loading invoicing…</p>}
     {catalog&&!catalog.months.length&&<p>No invoice months are available yet.</p>}
     {input&&evidence&&totals&&<>
-      {month===catalog.currentMonth&&<p className="invoice-notice">Month in progress. Source figures run through {evidence.period?.to}. Save drafts now; refresh and review after month-end to export.</p>}
-      <div className="invoice-toolbar"><div><strong>{editing?'Draft':`Saved version ${saved?.version}`}</strong>{dirty&&<span> · Unsaved changes</span>}{saved&&!editing&&<span> · {saved.ready?'Ready to export':'Needs review'}</span>}</div><div>
+      {month===catalog.currentMonth&&<p className="invoice-notice">Month in progress. Source figures run through {evidence.period?.to}. You can download the current figures now.</p>}
+      <div className="invoice-toolbar"><div><strong>{editing?'Draft':`Saved version ${saved?.version}`}</strong>{dirty&&<span> · Unsaved changes</span>}{saved&&!editing&&<span> · {saved.ready?'Reviewed':'Needs review'}</span>}</div><div>
         {versions.length>0&&<select aria-label="Saved invoice version" disabled={!!busy||editing} value={saved?.id||versions[0].id} onChange={event=>openVersion(event.target.value)}>{versions.map(row=><option key={row.id} value={row.id}>Version {row.version} · {row.invoiceNumber||'Draft'}</option>)}</select>}
         {editable&&!editing&&<button disabled={!!busy} onClick={()=>refresh(true)}>Edit as new version</button>}
         {editing&&<><button disabled={!!busy} onClick={()=>refresh()}>Refresh source figures</button><button disabled={!!busy} onClick={save}>Save version</button>{dirty&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Discard edits</button>}</>}
-        {editable&&<button className="invoice-primary" disabled={!!busy||editing||!saved?.ready} onClick={download}>Export Excel</button>}
+        {editable&&<button className="invoice-primary" disabled={!!busy} onClick={download}>Download Excel</button>}
       </div></div>
       <section className="invoice-source"><div><strong>Reported operations</strong><span>{evidence.coverage.publishedDays} reported days · {evidence.coverage.completedTrips.toLocaleString()} completed trips</span></div><div><span>Mileage: {evidence.coverage.milesKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span><span>Passengers: {evidence.coverage.passengersKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span></div>
-        <details><summary>Source coverage and review</summary><p>Published operations, fare collections and Compass reports fill the available fields. Partial figures show their coverage; review the month before export.</p><p>{evidence.coverage.cancelled??'—'} cancelled · {evidence.coverage.noShows??'—'} no-shows · {evidence.coverage.acceptedTimestamps} recorded acceptances. Fault and billable eligibility require review.</p>
+        <details><summary>Source coverage and review</summary><p>Published operations, fare collections and Compass reports fill the available fields. Partial figures are shown here for review.</p><p>{evidence.coverage.cancelled??'—'} cancelled · {evidence.coverage.noShows??'—'} no-shows · {evidence.coverage.acceptedTimestamps} recorded acceptances. Fault and billable eligibility require review.</p>
           {evidence.coverage.otherSourceTrips>0&&<p>{evidence.coverage.otherSourceTrips} completed trips from other published reports{evidence.fieldCoverage?' are included in the operational totals.':'. This saved version retains its original partial figures.'}</p>}
           {evidence.issues.map((issue,i)=><p key={i}>{issue.date} · {issue.reference||issue.field}: {issue.message}</p>)}
         </details>
@@ -167,15 +177,15 @@ export default function Invoicing({division,onSessionExpired}) {
         {evidence.performance?.otp&&<tr><th scope="row">Published OTP<small>Operational pickup performance. The workbook's 15-minute measure is calculated separately.</small></th><td><output aria-label="Published OTP">{evidence.performance.otp.value==null?'Not reported':`${(evidence.performance.otp.value*100).toFixed(2)}%`}</output>
           <small className={evidence.performance.otp.complete?'':'invoice-partial'}>{evidence.performance.otp.estimated?'Estimated weighting · ':''}{evidence.performance.otp.complete?'Coverage':'Partial coverage'}: {evidence.performance.otp.denominator.toLocaleString()} / {evidence.performance.otp.expectedTrips?.toLocaleString()??'unknown'} trips</small></td></tr>}
         {catalog.metricFields.map(field=><tr key={field.key}><th scope="row">{field.label}{field.key==='revenueHours'&&<small>Published duty system utilization hours; confirm the invoice definition.</small>}</th><td>{numberField('metrics',field.key,field.label,evidence.metrics[field.key],field.type==='count'?'1':'0.01')}</td></tr>)}</tbody></table></div></details>
-      <details className="invoice-panel"><summary>Fare media and tickets ({input.fares.length} rows)</summary><p className="invoice-muted">Pivit reports collected amounts and media types per trip. Reported collections are grouped by duty below. The API does not supply ticket quantities; enter those after review.</p>
+      <details className="invoice-panel"><summary>Fare media and tickets ({input.fares.length} rows)</summary><p className="invoice-muted">Pivit collections are grouped by duty. Ticket quantities and Spare duty IDs stay blank in Excel unless you enter them. Pivit route numbers are shown here for reference.</p>
         {evidence.coverage.fareExpectedTrips>0&&<p className="invoice-notice">Fare amounts: {evidence.coverage.fareAmountTrips} / {evidence.coverage.fareExpectedTrips} completed trips{evidence.coverage.fareAmountTrips===0?' · Awaiting fare collection in the published import.':''}</p>}
         {rowTable('fares',[['date','Date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['tickets','Tickets','number'],['other','Other media','number'],['value','Value ($)','number']])}
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.faresComplete} onChange={event=>update('faresComplete',event.target.checked)} />Fare log is complete, including confirmed none if there are no entries.</label></details>
       <details className="invoice-panel"><summary>Accidents and incidents ({input.incidents.length} rows)</summary><p className="invoice-muted">Compass safety tickets for this service month, including recorded rulings. Pending rulings remain pending.</p>{rowTable('incidents',[['date','Event date','date'],['driver','Driver'],['plate','Plate'],['duty','Duty / route'],['location','Location'],['ruling','Ruling'],['description','Description','textarea']])}
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.incidentsComplete} onChange={event=>update('incidentsComplete',event.target.checked)} />Incident log is complete, including confirmed none if there are no entries.</label></details>
-      <div className="invoice-panel"><h3>Review and export</h3><div className="invoice-fields"><label>Invoice notes<textarea disabled={locked} maxLength={2000} value={input.notes} onChange={event=>update('notes',event.target.value)} /></label><label>Review note / manual report reference<textarea disabled={locked} maxLength={2000} value={input.reviewNote} onChange={event=>update('reviewNote',event.target.value)} /></label></div>
+      <div className="invoice-panel"><h3>Invoice review</h3><div className="invoice-fields"><label>Invoice notes<textarea disabled={locked} maxLength={2000} value={input.notes} onChange={event=>update('notes',event.target.value)} /></label><label>Review note / manual report reference<textarea disabled={locked} maxLength={2000} value={input.reviewNote} onChange={event=>update('reviewNote',event.target.value)} /></label></div>
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.reviewed} onChange={event=>update('reviewed',event.target.checked)} />I reviewed the invoice rates, quantities, PDCs, month coverage and manual figures.</label>
-        {saved&&!editing&&<>{saved.gaps.length>0&&<ul className="invoice-gaps">{saved.gaps.map(gap=><li key={gap}>{gap}</li>)}</ul>}{saved.missingMetrics.length>0&&<p className="invoice-muted">Unreported metrics export blank: {saved.missingMetrics.join(', ')}.</p>}</>}
+        {saved&&!editing&&<>{saved.gaps.length>0&&<ul className="invoice-gaps">{saved.gaps.map(gap=><li key={gap}>{gap}</li>)}</ul>}{saved.missingMetrics.length>0&&<p className="invoice-muted">The workbook leaves these metrics blank — {saved.missingMetrics.join(', ')}.</p>}</>}
         {editing&&<button className="invoice-primary" disabled={!!busy} onClick={save}>Save invoice version</button>}
       </div>
     </>}

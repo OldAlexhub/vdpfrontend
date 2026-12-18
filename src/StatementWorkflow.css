@@ -2,7 +2,7 @@
 .vdp-heading, .vdp-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 16px 0; }
 .vdp-heading h2 { margin: 0 0 5px; font-size: 1.65rem; }.vdp-heading p { margin: 0; color: var(--muted); }
 .vdp-subtle, .vdp-toolbar small { color: var(--muted); font-size: .85rem; line-height: 1.6; }
-.vdp-tabs { display: flex; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.vdp-tabs { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .vdp-workspace button { background: white; border: 1px solid var(--border); border-radius: 5px; color: var(--primary); padding: 9px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
 .vdp-workspace button:disabled { opacity: .55; cursor: default; }
 .vdp-workspace button.statement-primary, .vdp-tabs button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: white; }
@@ -30,3 +30,22 @@
 .holiday-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .holiday-dates label { display: flex; align-items: center; gap: 8px; padding: 10px; background: var(--primary-soft); border-radius: 5px; }
 .holiday-dates input { width: auto; }
+
+.vdp-adjustments { margin: 14px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: .88rem; }
+.vdp-adjustment-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vdp-adjustment-actions > :first-child { margin-right: auto; overflow-wrap: anywhere; }
+.vdp-adjustments form, .vdp-adjustment-fields, .vdp-adjustments label { display: grid; gap: 12px; min-width: 0; }
+.vdp-adjustments label { gap: 5px; }
+.vdp-adjustment-fields { grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+.vdp-adjustments output { font-weight: 600; color: var(--primary); }
+.vdp-adjustments details { margin-top: 10px; }
+.vdp-adjustments summary { color: var(--primary); cursor: pointer; }
+.vdp-adjustments details > div { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.vdp-adjustments small { display: block; color: var(--muted); margin-top: 4px; }
+@media print { .vdp-adjustments { display:none !important; } }
+
+.vdp-reopen { flex: 1 0 100%; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.vdp-reopen label { display: grid; gap: 6px; }
+.vdp-queue.vdp-finalized th:first-child { width: auto; }
+.vdp-finalized td small { display: block; color: var(--muted); }
+.vdp-status-approved { color: #14603d; background: #e1f5e9; font-weight: 600; }

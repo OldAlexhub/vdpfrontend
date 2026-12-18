@@ -20,7 +20,7 @@ test('fills Pivit figures and retains missing inputs instead of treating them as
   expect(screen.getByLabelText('Eligible unfulfilled trips quantity')).toHaveValue(null);
   expect(screen.getByLabelText('Total fulfilled trips')).toHaveValue(10);
   expect(screen.getByLabelText('Customer complaints')).toHaveValue(null);
-  expect(screen.getByRole('button',{name:'Export Excel'})).toBeDisabled();
+  expect(screen.getByRole('button',{name:'Download Excel'})).toBeEnabled();
   expect(screen.getByText(/separate from provider Schedule A/)).toBeInTheDocument();
 });
 
@@ -35,7 +35,7 @@ test('published OTP shows its own eligible coverage and does not overwrite the i
   expect(screen.getByText('The workbook uses a separate 15-minute threshold.')).toBeInTheDocument();
   expect(screen.queryByRole('spinbutton',{name:'Published OTP'})).not.toBeInTheDocument();
 });
-test('saves only entered overrides, pins source and head, and unlocks export for the saved ready version',async()=>{
+test('saves only entered overrides, pins source and head, and permits downloading the saved version',async()=>{
   let body;
   global.fetch=jest.fn(async(url,options)=>{
     if(options.method==='POST'){body=JSON.parse(options.body);return response({id:'saved-v1',version:1,input:body.input,evidence,ready:true,gaps:[],missingMetrics:['Customer complaints'],totalCents:26000});}
@@ -47,10 +47,10 @@ test('saves only entered overrides, pins source and head, and unlocks export for
   fireEvent.change(screen.getByLabelText('Pickup performance incentive / PDC'),{target:{value:'0'}});
   fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed/}));
   fireEvent.click(screen.getByRole('button',{name:'Save invoice version'}));
-  await screen.findByText(/Version 1 saved and ready to export/);
+  await screen.findByText(/Version 1 saved. Review complete/);
   expect(body).toMatchObject({sourceHash:'source-hash',expectedId:null,input:{invoiceNumber:'13-004',quantities:{eligibleUnfulfilled:'0'},reviewed:true}});
   expect(body.input.quantities.shortTrips).toBeUndefined();
-  expect(screen.getByRole('button',{name:'Export Excel'})).toBeEnabled();
+  expect(screen.getByRole('button',{name:'Download Excel'})).toBeEnabled();
   expect(screen.getByLabelText('Invoice ID')).toBeDisabled();
 });
 test('refresh preserves manual edits, replaces automatic figures and requires another review',async()=>{
@@ -133,4 +133,23 @@ test('partial source fields stay visible and imported safety/fare rows refresh w
   expect(screen.getByLabelText('Ruling 1')).toHaveValue('Non-preventable');
   expect(screen.getByLabelText('Description 2')).toHaveValue('Source description');
   expect(screen.getByLabelText('Tickets 1')).toHaveValue(null);
+});
+
+test('downloads the open draft including unsaved entries without saving or submitting anything',async()=>{
+  const create=URL.createObjectURL, revoke=URL.revokeObjectURL;
+  URL.createObjectURL=jest.fn(()=> 'blob:invoice'); URL.revokeObjectURL=jest.fn();
+  const click=jest.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+  const original=global.fetch.getMockImplementation();
+  global.fetch.mockImplementation(async(url,options)=>url.endsWith('/export')?{ok:true,blob:async()=>new Blob(['xlsx'])}:original(url,options));
+  try {
+    render(<Invoicing division={division} onSessionExpired={jest.fn()}/>);
+    fireEvent.change(await screen.findByLabelText('Invoice ID'),{target:{value:'13-012'}});
+    fireEvent.click(screen.getByRole('button',{name:'Download Excel'}));
+    await waitFor(()=>expect(click).toHaveBeenCalledTimes(1));
+    const posts=global.fetch.mock.calls.filter(([,options])=>options?.method==='POST');
+    expect(posts).toHaveLength(1);
+    expect(posts[0][0]).toMatch(/invoicing\/export$/);
+    expect(JSON.parse(posts[0][1].body)).toMatchObject({input:{invoiceNumber:'13-012',reviewed:false},sourceHash:'source-hash'});
+    expect(screen.getByLabelText('Invoice ID')).toBeEnabled();
+  } finally { URL.createObjectURL=create; URL.revokeObjectURL=revoke; }
 });

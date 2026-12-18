@@ -354,3 +354,94 @@ test.each(['restarted', 'another-sync'])('manual sync resolves after the server 
   await screen.findByText(outcome === 'restarted' ? 'Sync was interrupted. Sync again to update this VDP.' : 'Sync complete. No changes found in the warehouse.');
   expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
 });
+
+test('staff can add a charge with a subtotal preview and void it with a staff reason',async()=>{
+  const original = global.fetch.getMockImplementation();
+  let draft = {...document,status:'draft'};
+  const posts = [];
+  global.fetch.mockImplementation(async (url,options) => {
+    if (url.endsWith('/statements/draft')) return response(draft);
+    if (!url.endsWith('/statement-adjustments')) return original(url,options);
+    const body = JSON.parse(options.body);
+    posts.push(body);
+    const contentHash = 'new-'+posts.length;
+    const entry = {...body,id:'line-'+posts.length,createdAt:review.at,createdBy:{name:'Accounting'}};
+    draft = {...draft,contentHash,adjustmentHistory:[...(draft.adjustmentHistory||[]),entry]};
+    rows[0] = {...readyRow,contentHash};
+    return response({id:draft.id,contentHash},201);
+  });
+  render(<StatementQueue division={division} />);
+  fireEvent.click(await screen.findByRole('button',{name:'Open VDP'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Add charge'}));
+  const set = (label,value) => fireEvent.change(screen.getByLabelText(label),{target:{value}});
+  set('Adjustment date',cycle.endDate);
+  set('Amount ($)','12.345');
+  set('Description shown on the statement','Replacement key');
+  fireEvent.click(screen.getByRole('button',{name:'Save charge'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('two decimal places');
+  expect(posts).toHaveLength(0);
+  set('Amount ($)','12.34');
+  expect(screen.getByText('Subtotal $100.00 → $87.66')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Save charge'}));
+  fireEvent.click(await screen.findByText('Adjustment history'));
+  expect(posts[0]).toEqual({statementId:'draft',contentHash:'hash',kind:'charge',payeeType:'provider',payeeId:'provider',
+    date:cycle.endDate,amountCents:1234,description:'Replacement key'});
+  fireEvent.click(screen.getByRole('button',{name:'Void'}));
+  set('Reason for voiding (staff only)','Issued in error');
+  fireEvent.click(screen.getByRole('button',{name:'Confirm void'}));
+  await screen.findByText(/Voided by Accounting/);
+  expect(posts[1]).toMatchObject({kind:'void',contentHash:'new-1',voids:'line-1',reason:'Issued in error'});
+  expect(screen.queryByRole('button',{name:'Void'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Add credit'}));
+  set('Amount ($)','5.10');
+  expect(screen.getByText('Subtotal $100.00 → $105.10')).toBeInTheDocument();
+});
+
+test.each([['draft',['statements.view']],['released',['statements.review']]])('adjustments are read-only for %s without edit access',async(status,permissions)=>{
+  const original = global.fetch.getMockImplementation();
+  global.fetch.mockImplementation(async (url,options) => url.endsWith('/statements/draft') ? response({...document,status,review}) : original(url,options));
+  render(<PermissionContext.Provider value={{role:'staff',permissions}}><StatementQueue division={division}/></PermissionContext.Provider>);
+  fireEvent.click(await screen.findByRole('button',{name:'Open VDP'}));
+  await screen.findByRole('article',{name:'Statement for Example Transit'});
+  expect(screen.queryByRole('button',{name:'Add credit'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Add charge'})).not.toBeInTheDocument();
+});
+
+test.each(['provider','automatic'])('Finalized separates %s approvals and returns a corrected draft for review', async method => {
+  const release = {id:'release',current:true,at:review.at,by:review.by,approval:{id:'approved',method,at:review.at}};
+  rows[0] = {...readyRow,readyForPayment:true,review,status:'approved',release};
+  rows.push({...readyRow,id:'pending',payee:{...payee,id:'other',name:'Pending Transit'},status:'released',
+    release:{id:'pending',current:true,approval:null}});
+  const original = global.fetch.getMockImplementation();
+  let request;
+  global.fetch.mockImplementation(async (url,options) => {
+    if (url.endsWith('/statements/draft')) return response({...document,status:'released',release,review});
+    if (url.endsWith('/statement-releases/release/reopen')) {
+      request = JSON.parse(options.body);
+      rows[0] = {...readyRow,id:'correction',release:{...release,current:false,recall:{...request,at:review.at,by:review.by}}};
+      return response({draftId:'correction'});
+    }
+    if (url.endsWith('/statements/correction')) return response({...document,id:'correction',status:'draft'});
+    return original(url,options);
+  });
+  render(<StatementQueue division={division}/>);
+  await screen.findByText('Pending Transit');
+  expect(screen.queryByText(payee.name)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Finalized'}));
+  const list = within(await screen.findByRole('table',{name:'Finalized VDPs'}));
+  expect(list.getByText('Ready for payment')).toBeInTheDocument();
+  expect(list.getByText(method === 'provider' ? 'Provider approved' : 'Auto-approved')).toBeInTheDocument();
+  expect(list.queryByText('Pending Transit')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Push selected/)).not.toBeInTheDocument();
+  fireEvent.click(list.getByText('Open VDP'));
+  fireEvent.click(await screen.findByRole('button',{name:'Reopen for correction'}));
+  expect(screen.queryByText('Add charge')).not.toBeInTheDocument();
+  expect(screen.getByText('Return to draft')).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/Reason for reopening/),{target:{value:'Verify lease'}});
+  fireEvent.click(screen.getByText('Return to draft'));
+  await screen.findByText('Add charge');
+  expect(request).toEqual({approvalId:'approved',reason:'Verify lease'});
+  expect(screen.getByText('Mark reviewed')).toBeEnabled();
+  expect(screen.queryByText('Push to provider')).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'VDPs'})).toHaveAttribute('aria-pressed','true');
+});
