@@ -8,13 +8,14 @@ const statement = {
     actualStartAt: '2026-11-16T12:00:00Z', actualEndAt: null, scheduledStartTime: '06:00', scheduledEndTime: '18:00' }] } },
 };
 const duty = { date: '2026-11-16', operatorId: 'a', route: '301', dutyId: 'd1' };
-test('the discrepancy export separates the amended entry from signed, assigned and applied hours', () => {
+test('the discrepancy export uses the amended value as signed hours on older snapshots', () => {
   const book = statementGapWorkbook(statement, [{ code: 'compass_hours_discrepancy', records: [{
     date: '2026-11-23', signedHours: 275, enteredHours: 242.5, compassHours: 237.5, contractedHours: 237.5, differenceHours: 5,
   }] }]);
   const headers = book.data[1].map(cell => cell.value);
-  expect(['Signed hours', 'Entered hours', 'Compass Monday hours', 'Applied hours', 'Hours difference']
-    .map(label => book.data[2][headers.indexOf(label)].value)).toEqual([275, 242.5, 237.5, 237.5, 5]);
+  expect(headers).not.toContain('Entered hours');
+  expect(['Signed hours', 'Compass Monday hours', 'Applied hours', 'Hours difference']
+    .map(label => book.data[2][headers.indexOf(label)].value)).toEqual([242.5, 237.5, 237.5, 5]);
 });
 const gaps = [
   { code: 'tui_attendance', records: [{ ...duty, reason: 'Actual logout time missing or invalid.' }] },

@@ -32,7 +32,7 @@ test('financials separates pushed and estimated amounts and has trip and weekly 
   expect(screen.getByText('Toll')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Charts & analytics' }));
   expect(screen.getByText('92.0%')).toBeInTheDocument();
-  expect(screen.getByText('Compass Monday hours after scheduled lunch')).toBeInTheDocument();
+  expect(screen.getByText('Compass Monday assignment hours')).toBeInTheDocument();
   expect(screen.getByText('45 hr')).toBeInTheDocument();
   expect(screen.getByText('✓ Reached')).toBeInTheDocument();
   expect(screen.getByText('Next · 3 hr to go')).toBeInTheDocument();

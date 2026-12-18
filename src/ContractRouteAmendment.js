@@ -24,7 +24,7 @@ export default function ContractRouteAmendment({ divisionId, providerId, onSaved
       (schedule.contractCore?.routes?.length ? schedule.contractCore : profile.signedSchedule);
     setDraft(coreDraft({ routes: core?.routes, timezone: amendments.timezone }));
     setBase({ scheduleRevisionId: schedule.selectedRevision.id, expectedRevisionId: amendments.expectedRevisionId,
-      currentHours: profile.comparison?.enteredHours ?? amendments.current?.weeklyHours,
+      currentHours: profile.comparison?.signedHours ?? amendments.current?.weeklyHours,
       waiting: profile.comparison?.status === 'awaiting_assignment', compassHours: profile.compassWeek?.hours });
   }
 
@@ -60,8 +60,8 @@ export default function ContractRouteAmendment({ divisionId, providerId, onSaved
         </>}
       </div>
       {base && <>
-        <p className="contract-table-note">Compass Monday target · {base.waiting ? 'Awaiting Compass assignment' : base.compassHours ?? 'Unavailable'}{base.currentHours != null && ` · Entered hours ${base.currentHours}`}. Leave weekly hours blank to keep the current entry. VDPs use Compass after lunch.</p>
-        {hours !== '' && Number.isFinite(base.compassHours) && Number(hours) !== base.compassHours && <p role="status" className="form-error">Entered hours differ from the Compass assignment of {base.compassHours} hours.</p>}
+        <p className="contract-table-note">Compass Monday target · {base.waiting ? 'Awaiting Compass assignment' : base.compassHours ?? 'Unavailable'}{base.currentHours != null && ` · Signed hours ${base.currentHours}`}. Leave weekly hours blank to keep the current entry. VDPs use the hours published by Compass.</p>
+        {hours !== '' && Number.isFinite(base.compassHours) && Number(hours) !== base.compassHours && <p role="status" className="form-error">Signed hours differ from the Compass assignment of {base.compassHours} hours.</p>}
         <p className="contract-table-note">Include every contracted route, including unchanged routes. These windows apply until the next route amendment or Schedule A revision. Weekly hours apply until the next hours amendment.</p>
         <ContractCoreSettings routesOnly value={draft} onChange={setDraft} />
       </>}

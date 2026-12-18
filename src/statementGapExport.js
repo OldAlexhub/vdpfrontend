@@ -42,7 +42,7 @@ export function statementGapRows(statement, gaps = statement?.calculation?.gaps 
       miles: numeric(record.miles), expectedTrips: numeric(record.expectedTrips), matchedTrips: numeric(record.matchedTrips),
       amount: Number.isSafeInteger(record.amountCents) ? record.amountCents / 100 : null,
       treatment: record.treatment || null,
-      signedHours: numeric(record.signedHours), enteredHours: numeric(record.enteredHours), compassHours: numeric(record.compassHours),
+      signedHours: numeric(record.enteredHours ?? record.signedHours), compassHours: numeric(record.compassHours),
       contractedHours: numeric(record.contractedHours), differenceHours: numeric(record.differenceHours), correctionReason: record.correctionReason || null,
       importPending: record.issueKind === 'pivit_timing_import',
       fields: new Set(), details: new Set([clean(record.reason || gap.message)]), highlights: new Set(), missing: new Set(),
@@ -94,7 +94,7 @@ const columns = [
   ['pullout', 'Pullout', 23, 'instant'], ['pullin', 'Pull-in', 23, 'instant'], ['timezone', 'Time zone', 22],
   ['miles', 'Trip miles', 14, 'number'], ['expectedTrips', 'Reported trips', 17, 'number'], ['matchedTrips', 'Matched trips', 17, 'number'],
   ['vehicle', 'Vehicle', 20], ['amount', 'Amount (USD)', 18, 'money'], ['treatment', 'Treatment', 16],
-  ['signedHours', 'Signed hours', 14, 'number'], ['enteredHours', 'Entered hours', 15, 'number'], ['compassHours', 'Compass Monday hours', 19, 'number'],
+  ['signedHours', 'Signed hours', 14, 'number'], ['compassHours', 'Compass Monday hours', 19, 'number'],
   ['contractedHours', 'Applied hours', 15, 'number'], ['differenceHours', 'Hours difference', 16, 'number'], ['correctionReason', 'Correction reason', 35],
 ];
 

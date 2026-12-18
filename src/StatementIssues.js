@@ -23,12 +23,13 @@ function issuesFor(row) {
 function evidence(record, payee) {
   const dates = record.date && statementDate(record.date) +
     (record.through && record.through !== record.date ? ' – ' + statementDate(record.through) : '');
+  const signedHours = record.enteredHours ?? record.signedHours;
   return [dates, record.payee?.id !== payee.id && record.payee?.name,
     record.unconfirmedOperator ? 'Operator unconfirmed' : record.operatorName,
     record.route && (/^\d/.test(record.route) ? 'Route ' + record.route : record.route),
     record.vehicleNames, record.field && reportText(record.field),
     Number.isInteger(record.expectedTrips) && Number.isInteger(record.matchedTrips) && record.matchedTrips + ' of ' + record.expectedTrips + ' trips matched',
-    Number.isFinite(record.signedHours) && record.signedHours + ' signed hours',
+    Number.isFinite(signedHours) && signedHours + ' signed hours',
     Number.isFinite(record.compassHours) && record.compassHours + ' Compass hours',
     Number.isFinite(record.contractedHours) && record.contractedHours + ' applied hours',
     record.reference, Number.isSafeInteger(record.amountCents) && statementMoney(record.amountCents),

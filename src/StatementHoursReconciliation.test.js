@@ -7,18 +7,20 @@ const weekly = [{ from: '2026-11-23', contractedHours: 145.5, commitment: {
 } }];
 
 test('awaiting assignment is neutral and the applied target comes from Compass before holidays', () => {
-  const week = { ...weekly[0], contractedHours: null, commitment: { ...weekly[0].commitment,
-    compassComparison: { status: 'awaiting_assignment', enteredHours: 242.5, hours: null, differenceHours: null } } };
+  const week = { ...weekly[0], contractedHours: null, commitment: { ...weekly[0].commitment, signedSchedule: { weeklyHours: 275 },
+    compassComparison: { status: 'awaiting_assignment', signedHours: 242.5, hours: null, differenceHours: null } } };
   const { rerender } = render(<StatementHoursReconciliation weekly={[week]} date={String} />);
   expect(screen.getByText('Awaiting Compass assignment')).toBeInTheDocument();
   expect(screen.queryByText('Cannot reconcile')).not.toBeInTheDocument();
   rerender(<StatementHoursReconciliation weekly={[{ ...week, contractedHours: 142.5, holiday: { originalHours: 237.5 },
-    commitment: { ...week.commitment, compassComparison: { status: 'different', differenceBasis: 'amended',
-      enteredHours: 242.5, hours: 237.5, differenceHours: 5 } } }]} date={String} />);
+    commitment: { ...week.commitment, compassComparison: { status: 'different', differenceBasis: 'signed',
+      signedHours: 242.5, hours: 237.5, differenceHours: 5 } } }]} date={String} />);
   expect(screen.getByText('242.5')).toBeInTheDocument();
   expect(screen.getAllByText('237.5')).toHaveLength(2);
   expect(screen.getByText('+5')).toBeInTheDocument();
-  expect(screen.getByText('Amended − Compass')).toBeInTheDocument();
+  expect(screen.getByText('Signed − Compass')).toBeInTheDocument();
+  expect(screen.queryByText('Entered hours')).not.toBeInTheDocument();
+  expect(screen.queryByText('275')).not.toBeInTheDocument();
 });
 
 test('the comparison shows the original amendment and Compass target before holiday reduction', () => {
@@ -26,7 +28,8 @@ test('the comparison shows the original amendment and Compass target before holi
   const row = within(screen.getByRole('table')).getAllByRole('row')[1];
   expect(within(row).getByText('250')).toBeInTheDocument();
   expect(within(row).getByText('45 min lunch per scheduled duty')).toBeInTheDocument();
-  expect(within(row).getByText('242.5')).toBeInTheDocument();
+  expect(within(row).getAllByText('242.5')).toHaveLength(2);
+  expect(within(row).getAllByRole('cell')[0]).toHaveTextContent('242.5');
   expect(within(row).getByText('-7.5')).toBeInTheDocument();
   expect(within(row).queryByText('145.5')).not.toBeInTheDocument();
   expect(within(row).getByText('Recorded run-cut amendment')).toBeInTheDocument();

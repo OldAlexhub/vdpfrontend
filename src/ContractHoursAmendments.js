@@ -35,7 +35,7 @@ export default function ContractHoursAmendments({ divisionId, divisionCode, prov
       <ContractCoreSummary value={value.currentRoutes.routeSchedule} /></details>}
     {editing === 'routes' && <ContractRouteAmendment divisionId={divisionId} providerId={providerId} onCancel={() => setEditing(false)} onSaved={onSaved} onSessionExpired={onSessionExpired} />}
     {editing === 'hours' && <form onSubmit={save}>
-      <p className="contract-table-note">{divisionCode === 'DIV_13' ? 'Save expected weekly hours before or after assignment. Finance compares them with Compass from the selected Monday. VDP targets use Compass after lunch.' : 'Applies from the selected Monday until the next hours amendment.'} Released and approved statements stay fixed.</p>
+      <p className="contract-table-note">{divisionCode === 'DIV_13' ? 'Update signed hours from the selected Monday until the next amendment. Finance compares them with Compass once routes are assigned.' : 'Applies from the selected Monday until the next hours amendment.'} Released and approved statements stay fixed.</p>
       <fieldset disabled={busy}><div className="contract-hours-fields">
         <label>Weekly hours<input type="number" min="0" max="100000" step="0.01" required value={hours} onChange={event => setHours(event.target.value)} /></label>
         <label>Effective Monday<input type="date" min="2026-01-01" max="2100-12-31" required value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)} /></label>

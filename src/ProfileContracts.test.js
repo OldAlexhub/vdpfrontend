@@ -17,7 +17,7 @@ test('a provider can enter hours first and only gets a mismatch once Compass has
   const show = (status, hours) => {
     global.fetch = jest.fn(async () => response({ ...fixture, owner: provider, owners: [provider],
       compassWeek: { from: '2026-11-23', hours, breakRule: { minutes: 30 } },
-      comparison: { status, enteredHours: 48, hours, differenceHours: hours == null ? null : 48 - hours },
+      comparison: { status, signedHours: 48, hours, differenceHours: hours == null ? null : 48 - hours },
       hoursAmendments: { history: [], expectedRevisionId: null, current: null } }));
     return render(<ProfileContracts division={division} kind="providers" id={provider.id} onSessionExpired={jest.fn()} />);
   };
@@ -27,11 +27,11 @@ test('a provider can enter hours first and only gets a mismatch once Compass has
   expect(screen.getByText('Amend contracted hours')).toBeEnabled();
   waiting.unmount();
   const assigned = show('different', 47.5);
-  expect(await screen.findByText(/Hours differ · 48 entered, 47.5 assigned/)).toBeInTheDocument();
+  expect(await screen.findByText(/Hours differ · 48 signed, 47.5 assigned/)).toBeInTheDocument();
   expect(screen.getByText(/30 min lunch/)).toBeInTheDocument();
   assigned.unmount();
   show('matching', 48);
-  expect(await screen.findByText('Entered hours match Compass.')).toBeInTheDocument();
+  expect(await screen.findByText('Signed hours match Compass.')).toBeInTheDocument();
   expect(screen.queryByText(/Hours differ/)).not.toBeInTheDocument();
 });
 

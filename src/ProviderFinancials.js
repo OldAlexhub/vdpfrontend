@@ -29,7 +29,7 @@ function WeeklyTui({ week, asOf }) {
       <h4>{dates}</h4>
       <span className={top ? 'tui-top' : ''}>{top ? 'Top tier reached' : week.clockCoverage ? 'Awaiting duty times' : week.tier}</span>
     </div>
-    {week.targetSource === 'compass_master' && <small>Compass Monday hours after scheduled lunch</small>}
+    {week.targetSource === 'compass_master' && <small>Compass Monday assignment hours</small>}
     {week.targetSource === 'contract_amendment' && <small>Dated hours amendment</small>}
     {week.targetSource === 'statement_hours_correction' && <small>Draft hours correction</small>}
     {holiday && <div className="tui-holiday">
