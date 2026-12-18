@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Breakdown, ReportPages, ReportStatus, ReportTable, ReportTabs, TrendChart, clock, day, quantity, percent as ratio, useProviderReport } from './ProviderReports';
+import { Breakdown, ReportPages, ReportStatus, ReportTable, ReportTabs, TrendChart, clock, day, money, quantity, percent as ratio, useProviderReport } from './ProviderReports';
 import './DivisionWorkspace.css';
 
 const number = value => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'Not reported';
@@ -89,7 +89,56 @@ function PerformanceTrips({ report, onSessionExpired }) {
   </>;
 }
 
-function PerformanceAnalytics({ data }) {
+const closureDate = date => new Date(date+'T12:00:00Z').toLocaleDateString('en-US',
+  { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' });
+const amount = cents => Number.isSafeInteger(cents) ? money(cents) : '—';
+
+function ClosureEarnings({ report, onSessionExpired }) {
+  const result = useProviderReport('/provider/performance/closures',
+    { profile:report.profile, ...report.period },onSessionExpired);
+  const { data } = result;
+  const rows = data?.rows || [];
+  const scale = rows.reduce((max,row)=>Math.max(max,row.earnedCents || 0,row.averageCents || 0),1);
+  return <section className="report-standards closure-report" aria-label="Closed route earnings">
+    <div className="closure-heading"><h3>What could your closed routes have earned?</h3><span>Core fare estimate</span></div>
+    {(!data || result.error) && <ReportStatus {...result} label="route estimates" />}
+    {data && !rows.length && <p>No route closures reported for these dates.</p>}
+    {!!rows.length && <>
+      {data.priced > 0 && <div className="closure-summary">
+        <div><strong>{amount(data.averageAdditionalCents)}</strong><span>Average additional earnings per closed route</span></div>
+        <div><strong>{amount(data.additionalCents)}</strong><span>Estimated additional earnings in total</span></div>
+        <div><strong>{data.priced} of {rows.length}</strong><span>Closed route days estimated</span></div>
+      </div>}
+      <p>Each route’s usual earnings are based on your trips on that route during the previous {data.lookbackDays} days.
+        We subtract the core fares already earned on the closure date.</p>
+      <div className="closure-legend"><span>Earned</span><span>Potential additional earnings</span></div>
+      <ul className="closure-rows">
+        {rows.map((row,i)=><li key={i}>
+          <div><strong>Route {row.route}</strong><span>{closureDate(row.date)}</span><small>{row.label}</small></div>
+          <div className="closure-comparison">
+            <div><span>Earned <b>{amount(row.earnedCents)}</b></span><span>Usual <b>{amount(row.averageCents)}</b></span></div>
+            {Number.isSafeInteger(row.earnedCents) && <div className="closure-track" aria-hidden="true">
+              <span style={{width:100*row.earnedCents/scale+'%'}} />
+              <span style={{width:100*(row.additionalCents || 0)/scale+'%'}} />
+            </div>}
+            {row.sampleDays > 0 && <small>Based on {row.sampleDays} comparable {row.sampleDays===1?'day':'days'}</small>}
+          </div>
+          <div className="closure-extra">{row.reason ? <small>{row.reason}</small> :
+            <><strong>{row.additionalCents>0?'+':''}{money(row.additionalCents)}</strong>
+              <small>{row.additionalCents>0?'Potential additional earnings':'Met or exceeded average'}</small></>}</div>
+        </li>)}
+      </ul>
+      <details><summary>How estimates work</summary>
+        <p>We use days with completed trips, complete fare data and no reported closure. We apply your Schedule A rates
+          from the closure date to those trips. Multiple closures on the same route and date count once.
+          Only rows with a complete comparison contribute to the total and average.</p>
+        <p>These estimates exclude TUI, adjustments and income from covering another route. They do not change your VDP.</p>
+      </details>
+    </>}
+  </section>;
+}
+
+function PerformanceAnalytics({ data, onSessionExpired }) {
   const summary = data.provider.summary, standards = data.standards || {};
   const minutes = value => Number.isInteger(value) ? value + ' min' : 'Not reported';
   const operators = data.operators.filter(row => !row.pending && Number.isFinite(row.summary?.completedTrips))
@@ -103,6 +152,9 @@ function PerformanceAnalytics({ data }) {
       ]} />
       <Breakdown title="Completed trips by operator" rows={operators} format={quantity} />
     </div>
+    {data.division.code === 'DIV_13' && (summary.closures > 0
+      ? <ClosureEarnings report={data} onSessionExpired={onSessionExpired} />
+      : summary.closures === 0 && <section className="report-standards"><h3>Closed route earnings</h3><p>No route closures reported for these dates.</p></section>)}
     <section className="report-standards"><h3>Compass standards · {data.division.name}</h3>
       <dl>{[['Pickup window', minutes(standards.pickupWindowMinutes)], ['Late to first grace', minutes(standards.lateToFirstGraceMinutes)],
         ['Late deploy grace', minutes(standards.lateDeployGraceMinutes)],
@@ -133,6 +185,6 @@ export default function ProviderPerformance({ onSessionExpired, profile, onProfi
     {(uber ? Object.values(data.provider.summary?.uber?.missingInputs || {}).some(value => value > 0) : data.provider.summary?.otpMissingRecords > 0 || data.provider.summary?.otpEstimated) && <p className="provider-coverage">Partial metric coverage</p>}
     {!uber && <ReportTabs label="Performance reports" choices={[['operators', 'Operators'], ['trips', 'Trip details'], ['analytics', 'Charts & analytics']]} value={tab} onChange={setTab} />}
     {uber || tab === 'operators' ? <OperatorPerformance operators={data.operators} uber={uber} selected={activity} onSelect={setActivity} />
-      : tab === 'trips' ? <PerformanceTrips report={data} onSessionExpired={onSessionExpired} /> : <PerformanceAnalytics data={data} />}</>}
+      : tab === 'trips' ? <PerformanceTrips report={data} onSessionExpired={onSessionExpired} /> : <PerformanceAnalytics data={data} onSessionExpired={onSessionExpired} />}</>}
   </section>;
 }

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ProviderFinancials from './ProviderFinancials';
 import ProviderPortal from './ProviderPortal';
+import ProviderPerformance from './ProviderPerformance';
 
 const division = { id: 'd', name: 'Austin', timezone: 'America/Chicago' };
 const provider = { id: 'p', name: 'Transit', summary: { completedTrips: 1 } };
@@ -16,6 +17,30 @@ const data = { profile, profiles: [{ key: profile }], division, provider, cycle,
       { minPercent: 98, requiredHours: 49, reached: false, remainingMinutes: 180 }] }] };
 const ok = body => ({ ok: true, status: 200, json: async () => body });
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+
+test('closed route comparisons load only on Performance analytics and explain missing history',async()=>{
+  const period={from:'2026-11-16',to:'2026-11-29'};
+  global.fetch=jest.fn(async url=>url.includes('/closures?') ? ok({
+    lookbackDays:28,priced:1,additionalCents:12600,averageAdditionalCents:12600,
+    rows:[{route:'301',date:'2026-11-25',label:'Early Route Closure',sampleDays:9,
+      averageCents:24200,earnedCents:11600,additionalCents:12600},
+      {route:'302',date:'2026-11-24',label:'Closed to Cover Another Route',sampleDays:0,
+        earnedCents:0,reason:'No comparable days with complete trips'}],
+  }) : ok({...data,period,division:{...division,code:'DIV_13'},operators:[],
+    provider:{...provider,summary:{closures:2}},daily:[]}));
+  render(<ProviderPerformance />);
+  const analytics=await screen.findByRole('button',{name:'Charts & analytics'});
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(analytics);
+  const panel=within(await screen.findByRole('region',{name:'Closed route earnings'}));
+  expect(await panel.findByText('Route 301')).toBeInTheDocument();
+  expect(panel.getByText('+$126.00')).toBeInTheDocument();
+  expect(panel.getByText('$242.00')).toBeInTheDocument();
+  expect(panel.getByText('Based on 9 comparable days')).toBeInTheDocument();
+  expect(panel.getByText('1 of 2')).toBeInTheDocument();
+  expect(panel.getByText('No comparable days with complete trips')).toBeInTheDocument();
+  expect(global.fetch.mock.calls[1][0]).toContain('/performance/closures?profile=d%3Ap&from=2026-11-16&to=2026-11-29');
+});
 
 test('financials separates pushed and estimated amounts and has trip and weekly analytics', async () => {
   global.fetch = jest.fn(async () => ok({ ...data, pushedAt: '2026-12-04T17:00:00Z',
