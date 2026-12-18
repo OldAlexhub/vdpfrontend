@@ -153,3 +153,23 @@ test('downloads the open draft including unsaved entries without saving or submi
     expect(screen.getByLabelText('Invoice ID')).toBeEnabled();
   } finally { URL.createObjectURL=create; URL.revokeObjectURL=revoke; }
 });
+
+test('paratransit trip counts and incentives follow the same eligible quantity and Compass rate',async()=>{
+  const source={...evidence,quantities:{shortTrips:10,eligibleUnfulfilled:2},fieldCoverage:{completedTrips:{complete:true}},
+    paratransitKpis:{fulfillment:{above:.98,incentive:250000},otp:{above:.95,incentive:250000}},
+    performance:{otp:{value:.935,denominator:200,expectedTrips:200,complete:true}}};
+  const fields=[...metricFields,{key:'offered',label:'Offered'},{key:'accepted',label:'Accepted'},{key:'noRiderFault',label:'Eligible'}];
+  global.fetch=jest.fn(async url=>response(url.includes('/source?')?{input,evidence:source}:{...catalog,metricFields:fields,
+    pdcFields:[...pdcFields,{key:'fulfillment',label:'Fulfillment incentive'}]}));
+  render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
+  expect(await screen.findByLabelText('Fulfillment incentive')).toHaveValue(2500);
+  expect(screen.getByLabelText('Pickup performance incentive / PDC')).toHaveValue(0);
+  expect(screen.getByLabelText('Trip fulfillment rate')).toHaveTextContent('100%');
+  for(const label of ['Offered','Accepted','Total fulfilled trips']){
+    expect(screen.getByLabelText(label)).toHaveValue(12);
+    expect(screen.getByLabelText(label)).toHaveAttribute('readonly');
+  }
+  fireEvent.change(screen.getByLabelText('Eligible unfulfilled trips quantity'),{target:{value:'4'}});
+  expect(screen.getByLabelText('Eligible')).toHaveValue(4);
+  expect(screen.getByLabelText('Total fulfilled trips')).toHaveValue(14);
+});

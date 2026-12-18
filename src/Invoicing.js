@@ -9,8 +9,23 @@ const monthLabel = month => new Date(`${month}-01T12:00:00Z`).toLocaleDateString
 function invoiceTotal(input,evidence,fields,pdcFields) {
   const rows=fields.map(field=>{const rate=input.rates[field.key],quantity=present(input.quantities[field.key])?input.quantities[field.key]:evidence.quantities[field.key];
     return {quantity,complete:present(input.quantities[field.key])||evidence.fieldCoverage?.[field.key]?.complete!==false,amount:present(rate)&&present(quantity)?Math.round(Math.round(Number(rate)*100)*Number(quantity)+Number.EPSILON):null};});
-  const pdcs=pdcFields.map(field=>present(input.pdcs[field.key])?Math.round(Number(input.pdcs[field.key])*100):null);
-  return {rows,total:rows.every(r=>r.amount!==null&&r.complete)&&pdcs.every(p=>p!==null)?rows.reduce((n,r)=>n+r.amount,0)+pdcs.reduce((n,p)=>n+p,0):null};
+  const linked = {}, incentives = {};
+  if (evidence.paratransitKpis) {
+    const eligible = rows[fields.findIndex(f=>f.key==='eligibleUnfulfilled')].quantity;
+    const count = present(evidence.metrics.fulfilled) ? evidence.coverage.completedTrips + Number(eligible ?? 0) : null;
+    Object.assign(linked,{offered:count,accepted:count,fulfilled:count,noRiderFault:eligible});
+    const otp = evidence.performance.otp;
+    const rates = {
+      fulfillment: evidence.fieldCoverage.completedTrips.complete && count>0 ? 1 : null,
+      otp: otp.complete && !otp.estimated ? otp.value : null,
+    };
+    for (const [key,rule] of Object.entries(evidence.paratransitKpis)) {
+      const rate = rates[key];
+      incentives[key] = !present(rate) ? null : rate > rule.above ? rule.incentive : rate < rule.below ? rule.penalty : 0;
+    }
+  }
+  const pdcs=pdcFields.map(({key})=>Object.hasOwn(incentives,key) ? incentives[key] : present(input.pdcs[key])?Math.round(Number(input.pdcs[key])*100):null);
+  return {rows,linked,incentives,total:rows.every(r=>r.amount!==null&&r.complete)&&pdcs.every(p=>p!==null)?rows.reduce((n,r)=>n+r.amount,0)+pdcs.reduce((n,p)=>n+p,0):null};
 }
 const editableRowFields=['date','driver','plate','duty','tickets','other','value','location','ruling','description'];
 function mergeSourceRows(entered,previous=[],next=[]) {
@@ -129,6 +144,13 @@ export default function Invoicing({division,onSessionExpired}) {
   const totals=input&&evidence&&catalog?invoiceTotal(input,evidence,catalog.billingFields,catalog.pdcFields):null;
   function field(label,key,type='text') {return <label key={key}>{label}<input type={type} value={input[key]??''} disabled={locked} onChange={event=>update(key,event.target.value)} /></label>;}
   function numberField(group,key,label,automatic,step='1') {
+    const calculated = group==='metrics' ? totals.linked : group==='pdcs' ? totals.incentives : {};
+    if (Object.hasOwn(calculated,key)) {
+      const value=calculated[key];
+      const hint=group==='pdcs' ? (key==='otp' ? 'Compass pickup OTP above 95%' : 'Fulfillment above 98%')
+        : key==='noRiderFault' ? 'From the billable event quantity' : 'Completed trips plus billable events';
+      return <div className="invoice-number"><input aria-label={label} type="number" readOnly value={present(value)?group==='pdcs'?value/100:value:''} placeholder="Not reported" /><small>{hint}</small></div>;
+    }
     const override=present(input[group][key]);
     const coverage=group==='rates'||group==='pdcs'?null:evidence.fieldCoverage?.[key];
     return <div className="invoice-number"><input aria-label={label} type="number" step={step} min={group==='pdcs'?undefined:'0'} value={override?input[group][key]:automatic??''} disabled={locked} placeholder="Not reported" onChange={event=>entry(group,key,event.target.value)} />
@@ -158,8 +180,10 @@ export default function Invoicing({division,onSessionExpired}) {
         {editing&&<><button disabled={!!busy} onClick={()=>refresh()}>Refresh source figures</button><button disabled={!!busy} onClick={save}>Save version</button>{dirty&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Discard edits</button>}</>}
         {editable&&<button className="invoice-primary" disabled={!!busy} onClick={download}>Download Excel</button>}
       </div></div>
+      {saved&&!editing&&!saved.billingPolicy&&editable&&<p className="invoice-notice">Choose Edit as new version to apply current trip and incentive rules. This download keeps the saved figures.</p>}
       <section className="invoice-source"><div><strong>Reported operations</strong><span>{evidence.coverage.publishedDays} reported days · {evidence.coverage.completedTrips.toLocaleString()} completed trips</span></div><div><span>Mileage: {evidence.coverage.milesKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span><span>Passengers: {evidence.coverage.passengersKnown.toLocaleString()} / {evidence.coverage.completedTrips.toLocaleString()} trips</span></div>
-        <details><summary>Source coverage and review</summary><p>Published operations, fare collections and Compass reports fill the available fields. Partial figures are shown here for review.</p><p>{evidence.coverage.cancelled??'—'} cancelled · {evidence.coverage.noShows??'—'} no-shows · {evidence.coverage.acceptedTimestamps} recorded acceptances. Fault and billable eligibility require review.</p>
+        <details><summary>Source coverage and review</summary><p>Published operations, fare collections and Compass reports fill the available fields. Partial figures are shown here for review.</p><p>{evidence.coverage.cancelled??'—'} cancelled · {evidence.coverage.noShows??'—'} no-shows · {evidence.coverage.acceptedTimestamps} recorded acceptances. {!evidence.coverage.eligibility&&'Fault and billable eligibility require review.'}</p>
+          {evidence.coverage.eligibility&&<p>Billable events include {evidence.coverage.eligibility.cancellations} cancellations, {evidence.coverage.eligibility.noShows} no-shows and {evidence.coverage.eligibility.missed} missed trips. Excluded {evidence.coverage.eligibility.early} earlier cancellations and {evidence.coverage.eligibility.after} after pickup.</p>}
           {evidence.coverage.otherSourceTrips>0&&<p>{evidence.coverage.otherSourceTrips} completed trips from other published reports{evidence.fieldCoverage?' are included in the operational totals.':'. This saved version retains its original partial figures.'}</p>}
           {evidence.issues.map((issue,i)=><p key={i}>{issue.date} · {issue.reference||issue.field}: {issue.message}</p>)}
         </details>
@@ -169,12 +193,13 @@ export default function Invoicing({division,onSessionExpired}) {
         {field('Remittance address','address')}{field('Address line 2','address2')}{field('Contractor representative','representative')}
       </div><details><summary>Accounting and purchase order</summary><div className="invoice-fields">{field('Service accounting code','serviceCode')}{field('PDC accounting code','pdcCode')}{field('Purchase order','purchaseOrder')}{field('PO line','poLine')}</div></details></div>
       <div className="invoice-panel"><h3>Invoice charges</h3><p className="invoice-muted">Customer invoice rates are separate from provider Schedule A rates.</p>
-        <div className="warehouse-table-scroll"><table className="warehouse-table invoice-charge-table"><thead><tr><th>Service</th><th>Rate ($)</th><th>Quantity</th><th>Amount</th></tr></thead><tbody>{catalog.billingFields.map((field,i)=><tr key={field.key}><th scope="row">{field.label}{field.key==='eligibleUnfulfilled'&&<small>Enter only reviewed billable trips.</small>}</th><td data-label="Rate ($)">{numberField('rates',field.key,`${field.label} rate`,null,'0.01')}</td><td data-label="Quantity">{numberField('quantities',field.key,`${field.label} quantity`,evidence.quantities[field.key],field.unit==='mile'?'0.01':'1')}</td><td data-label="Amount">{money(totals.rows[i].amount)}</td></tr>)}</tbody></table></div>
-        <h4>Operational incentives and PDCs</h4><p className="invoice-muted">Enter reviewed amounts. Use a negative amount for a PDC and zero when none applies.</p><div className="invoice-pdcs">{catalog.pdcFields.map(field=><label key={field.key}>{field.label}{numberField('pdcs',field.key,field.label,null,'0.01')}</label>)}</div>
+        <div className="warehouse-table-scroll"><table className="warehouse-table invoice-charge-table"><thead><tr><th>Service</th><th>Rate ($)</th><th>Quantity</th><th>Amount</th></tr></thead><tbody>{catalog.billingFields.map((field,i)=><tr key={field.key}><th scope="row">{field.label}{field.key==='eligibleUnfulfilled'&&<small>{evidence.notes?.eligibleUnfulfilled || 'Enter only reviewed billable trips.'}</small>}</th><td data-label="Rate ($)">{numberField('rates',field.key,`${field.label} rate`,null,'0.01')}</td><td data-label="Quantity">{numberField('quantities',field.key,`${field.label} quantity`,evidence.quantities[field.key],field.unit==='mile'?'0.01':'1')}</td><td data-label="Amount">{money(totals.rows[i].amount)}</td></tr>)}</tbody></table></div>
+        <h4>Operational incentives and PDCs</h4><p className="invoice-muted">{evidence.paratransitKpis && 'Fulfillment and Compass pickup OTP incentives are calculated automatically. '}Enter reviewed PDCs as negative amounts and zero when none applies.</p><div className="invoice-pdcs">{catalog.pdcFields.map(field=><label key={field.key}>{field.label}{numberField('pdcs',field.key,field.label,null,'0.01')}</label>)}</div>
         <div className="invoice-total"><strong>Invoice total</strong><strong>{money(totals.total)}</strong></div>
       </div>
       <details className="invoice-panel" open><summary>Metrics and performance</summary><div className="invoice-metrics"><table className="warehouse-table"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
-        {evidence.performance?.otp&&<tr><th scope="row">Published OTP<small>Operational pickup performance. The workbook's 15-minute measure is calculated separately.</small></th><td><output aria-label="Published OTP">{evidence.performance.otp.value==null?'Not reported':`${(evidence.performance.otp.value*100).toFixed(2)}%`}</output>
+        {evidence.paratransitKpis&&<tr><th scope="row">Trip fulfillment rate</th><td><output aria-label="Trip fulfillment rate">{totals.linked.offered>0&&evidence.fieldCoverage.completedTrips.complete?'100%':'Not reported'}</output></td></tr>}
+        {evidence.performance?.otp&&<tr><th scope="row">Published OTP<small>{evidence.paratransitKpis ? 'Paratransit pickup window. The incentive uses Compass OTP.' : 'Operational pickup performance. The workbook’s 15-minute measure is calculated separately.'}</small></th><td><output aria-label="Published OTP">{evidence.performance.otp.value==null?'Not reported':`${(evidence.performance.otp.value*100).toFixed(2)}%`}</output>
           <small className={evidence.performance.otp.complete?'':'invoice-partial'}>{evidence.performance.otp.estimated?'Estimated weighting · ':''}{evidence.performance.otp.complete?'Coverage':'Partial coverage'}: {evidence.performance.otp.denominator.toLocaleString()} / {evidence.performance.otp.expectedTrips?.toLocaleString()??'unknown'} trips</small></td></tr>}
         {catalog.metricFields.map(field=><tr key={field.key}><th scope="row">{field.label}{field.key==='revenueHours'&&<small>Published duty system utilization hours; confirm the invoice definition.</small>}</th><td>{numberField('metrics',field.key,field.label,evidence.metrics[field.key],field.type==='count'?'1':'0.01')}</td></tr>)}</tbody></table></div></details>
       <details className="invoice-panel"><summary>Fare media and tickets ({input.fares.length} rows)</summary><p className="invoice-muted">Pivit collections are grouped by duty. Ticket quantities and Spare duty IDs stay blank in Excel unless you enter them. Pivit route numbers are shown here for reference.</p>
