@@ -45,6 +45,10 @@ function WeeklyTui({ week, asOf }) {
         : target > 0 ? quantity(target) + ' qualifying hours required' : 'Weekly target unavailable'}
         {provisional && ' · Partial hours only'}</span>
     </div>
+    {(week.additionalHours > 0 || week.additionalIncomplete) && <small>
+      Additional service excluded from TUI · {quantity(week.additionalHours)} hr{week.additionalIncomplete && ' (partial)'}
+    </small>}
+    {week.standbyReview && <small>Standby compensation under review</small>}
     {known && <div className="tui-track" role="progressbar" aria-label={'Weekly TUI for ' + dates}
       aria-valuenow={Math.min(100, ratio * 100)} aria-valuetext={progress + (provisional ? ' from partial hours' : '')}>
       <span style={{ width: Math.min(100, ratio * 100) + '%' }} />
@@ -104,7 +108,7 @@ function Analytics({ data }) {
     <section className="report-standards"><h3>Weekly TUI milestones</h3>
       <div className="tui-weeks">{data.weekly.map(week =>
         <WeeklyTui key={week.from} week={week} asOf={data.asOf || data.through} />)}</div>
-      <p>{data.weekly.length ? 'Each week has its own qualifying hours target. Time remaining rounds up to the next minute. Tier eligibility can change as more service is reported.'
+      <p>{data.weekly.length ? 'Only verified time on the assigned incentive routes within the scheduled days and hours counts toward the weekly target. Time remaining rounds up to the next minute. Tier eligibility can change as more service is reported.'
         : 'Weekly TUI information is unavailable for this cycle.'}</p>
     </section>
   </>;

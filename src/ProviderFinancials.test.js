@@ -12,7 +12,7 @@ const entry = { date: '2026-12-01', operator: 'Casey', kind: 'trip', reference: 
 const data = { profile, profiles: [{ key: profile }], division, provider, cycle, cycles: [cycle], completedTrips: 1,
   through: '2026-12-05', previous: [], version: 'first', incomeCents: 1820, adjustmentsCents: 0, subtotalCents: 1820,
   rows: [entry, { kind: 'adjustment', date: entry.date, label: 'Toll', treatment: 'expense', amountCents: 250, finalized: true }],
-  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, targetSource: 'compass_master', hours: 46, tier: '90% TUI tier',
+  weekly: [{ from: cycle.startDate, to: '2026-12-06', attainment: .92, target: 50, targetSource: 'compass_master', additionalHours: 4, hours: 46, tier: '90% TUI tier',
     milestones: [{ minPercent: 90, requiredHours: 45, reached: true, remainingMinutes: 0 },
       { minPercent: 98, requiredHours: 49, reached: false, remainingMinutes: 180 }] }] };
 const ok = body => ({ ok: true, status: 200, json: async () => body });
@@ -60,6 +60,7 @@ test('financials separates pushed and estimated amounts and has trip and weekly 
   expect(screen.getByText('Toll')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Charts & analytics' }));
   expect(screen.getByText('92.0%')).toBeInTheDocument();
+  expect(screen.getByText('Additional service excluded from TUI · 4 hr')).toBeInTheDocument();
   expect(screen.getByText('Compass Monday assignment hours')).toBeInTheDocument();
   expect(screen.getByText('45 hr')).toBeInTheDocument();
   expect(screen.getByText('✓ Reached')).toBeInTheDocument();

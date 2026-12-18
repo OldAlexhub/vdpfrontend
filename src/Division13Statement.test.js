@@ -83,3 +83,13 @@ test('the independent statement displays holiday hours and the later provider tr
   expect(screen.getByText(/Ellen Westra Mireles operated independently before CBJ service began on Dec 7, 2026/)).toBeInTheDocument();
   expect(screen.getByRole('article', { name: 'Statement for Ellen Westra Mireles' })).toBeInTheDocument();
 });
+
+test('only recalculated statements label additional hours as excluded from TUI',()=>{
+  const current = {...statement,weekly:[{...week,additionalRouteHours:4}],
+    calculation:{...statement.calculation,version:17,additionalServicePolicy:'div13_incentive_windows_v2'}};
+  const {rerender} = render(<StatementDocument statement={current} />);
+  expect(screen.getByText('Additional service excluded · 4 h')).toBeInTheDocument();
+  rerender(<StatementDocument statement={{...current,status:'released',calculation:{
+    ...statement.calculation,version:16,additionalServicePolicy:'div13_core_first_v1'}}} />);
+  expect(screen.queryByText(/Additional service excluded/)).not.toBeInTheDocument();
+});

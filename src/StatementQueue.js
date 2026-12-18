@@ -191,6 +191,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {current.payeeTransition && <p className="vdp-subtle">{transitionLabel(current)}. Service remains with its dated recipient.</p>}
         {!current.payeeTransition && current.relatedOperator && <p className="vdp-subtle">{recipientLink(current)}. Review the dated assignments in Items to resolve.</p>}
         {current.hoursChanged && <p role="status">Contracted hours changed. Sync this VDP to update the draft.</p>}
+        {current.incentiveChanged && <p role="status">Schedule A incentive rules changed. Refresh data before reviewing this draft.</p>}
         {current.holidaysChanged && <p role="status">Holiday dates changed. This draft needs recalculation.</p>}
         {current.compassHoursReview && <p className="statement-notice" role="status">Compare the contracted hours with Compass below or download the discrepancy in Items to resolve.</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}

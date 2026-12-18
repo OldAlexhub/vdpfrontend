@@ -113,6 +113,7 @@ function ClosureWeek({ week }) {
           </>}
           {Number.isFinite(row.projected) && <>
             <div><b>TUI {percent(week.attainment)} → {percent(row.projected)}</b><span>+{number(row.additionalHours)} h</span></div>
+            {row.outsideIncentive && <small>Outside Schedule A incentive hours</small>}
             <div className="closure-track" aria-hidden="true">
               <span style={{width:100*week.attainment+'%'}} />
               <span style={{width:100*Math.max(0,row.projected-week.attainment)+'%'}} />
@@ -155,7 +156,7 @@ function ClosureEarnings({ report, onSessionExpired }) {
       <details><summary>How estimates work</summary>
         <p>We subtract your completed trips from the same-day average and use verified mileage from open routes to price the difference under your Schedule A.
           Each route counts once per date. We exclude standby and extra duties from the comparison.</p>
-        <p>We use the eligible duty window, reported breaks and the full week’s target. Overlapping hours count once per operator.
+        <p>Only time within both the assigned Schedule A incentive window and the scheduled duty can raise TUI. We exclude reported breaks and use the full week’s target. Overlapping hours count once per operator.
           The combined TUI sets the projected rate for extra trips. Any higher rate on completed trips counts once for the week.</p>
         <p>Totals include only complete estimates. They exclude adjustments and do not change your VDP.</p>
       </details>

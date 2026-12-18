@@ -13,7 +13,7 @@ function issuesFor(row) {
   if (row.release?.current || ['released', 'approved'].includes(row.status)) return [];
   const gaps = [...row.readiness.gaps];
   if (row.hoursChanged || row.holidaysChanged || row.status === 'needs_refresh') {
-    const changes = [row.hoursChanged && 'Contracted hours', row.holidaysChanged && 'Holiday dates'].filter(Boolean);
+    const changes = [row.hoursChanged && 'Contracted hours', row.holidaysChanged && 'Holiday dates', row.incentiveChanged && 'Schedule A incentive rules'].filter(Boolean);
     gaps.unshift({ code: 'refresh', message: (changes.join(' and ') || 'Calculation inputs') + ' changed.',
       action: 'Refresh data to recalculate this draft.' });
   }
