@@ -15,6 +15,24 @@ const clock = (value, timezone) => {
   try { return new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value)); }
   catch { return '-'; }
 };
+function serviceStatus(row, statement, date) {
+  const reason = row.reason?.replace(/\battendance\b/gi, 'service hours') || 'Complete';
+  if (statement.calculation.additionalServicePolicy !== 'div13_incentive_windows_v2'
+    || !row.additionalService || row.status !== 'complete' || !Number.isFinite(row.additionalHours)) return reason;
+  const minutes = Math.round(row.additionalHours * 60);
+  const duration = [minutes >= 60 && Math.floor(minutes / 60) + ' h', minutes % 60 > 0 && minutes % 60 + ' min'].filter(Boolean).join(' ') || '0 min';
+  const status = `Additional service · ${duration} excluded from TUI`;
+  // Explain a change only when both dated schedules are pinned to this VDP.
+  const terms = statement.terms || [];
+  const active = terms.find(term => term.from <= row.date && row.date <= term.through)?.schedule?.signedSchedule;
+  const listsRoute = schedule => schedule?.routes?.some(item => String(item.route) === String(row.route));
+  if (!active?.routes?.length || listsRoute(active)) return status;
+  const next = terms.find(term => term.from > row.date && term.from === term.schedule?.signedSchedule?.effectiveFrom
+    && listsRoute(term.schedule.signedSchedule));
+  return <>{status}<small className="statement-commitment">{next
+    ? `Schedule A adds route ${row.route} on ${date(next.from)}.`
+    : `Schedule A for this date does not list route ${row.route}.`}</small></>;
+}
 function Table({ columns, children }) {
   return <div className="statement-table-scroll"><table className="statement-table"><thead><tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
@@ -91,12 +109,14 @@ export default function Division13Statement({ statement, date, money, showGapLis
       {bands.map(band => <tr key={band}><th>{band}</th>{weekly.flatMap(week => { const rows = trips.filter(row => row.band === band && row.date >= week.from && row.date <= week.to); return [<td key={week.from + 'count'}>{rows.length}</td>, <td key={week.from + 'income'}>{money(rows.reduce((sum, row) => sum + row.coreCents + (row.incentiveCents || 0), 0))}</td>]; })}</tr>)}
     </Table>{!calculation.tripDetailsComplete && <p className="statement-partial">Partial trip detail. Unresolved trips remain in the reported totals.</p>}</section>
     {operators.map(operator => {
-      const service = calculation.tui?.rows.filter(row => row.operatorId === operator.id) || [];
+      // Calculation order prioritizes core service when hours overlap. Display each operator's shifts chronologically.
+      const service = (calculation.tui?.rows || []).filter(row => row.operatorId === operator.id)
+        .sort((a, b) => a.date.localeCompare(b.date) || (a.scheduledStartTime || '').localeCompare(b.scheduledStartTime || ''));
       const ownTrips = trips.filter(row => row.operatorId === operator.id);
       const dates = [...new Set(ownTrips.map(row => row.date))].sort();
       return <details className="statement-operator-detail" key={operator.id}><summary>{operator.name} / Operator detail</summary><div className="operator-print-heading">{operator.name} / Operator detail</div>
         <section className="statement-section"><h4>Daily TUI hours</h4><Table columns={['Service date', 'Route', 'Scheduled window', 'Pullout', 'Pullin', 'TUI hours', 'Status']}>
-          {service.map((row, index) => <tr key={index}><th>{date(row.date)}</th><td>{row.route}</td><td>{row.scheduledStartTime || '-'} - {row.scheduledEndTime || '-'}</td><td>{clock(row.actualStartAt, row.timezone)}</td><td>{clock(row.actualEndAt, row.timezone)}</td><td>{number(row.hours)}</td><td>{row.reason?.replace(/\battendance\b/gi, 'service hours') || 'Complete'}</td></tr>)}
+          {service.map((row, index) => <tr key={index}><th>{date(row.date)}</th><td>{row.route}</td><td>{row.scheduledStartTime || '-'} - {row.scheduledEndTime || '-'}</td><td>{clock(row.actualStartAt, row.timezone)}</td><td>{clock(row.actualEndAt, row.timezone)}</td><td>{number(row.hours)}</td><td>{serviceStatus(row, statement, date)}</td></tr>)}
         </Table></section>
         {dates.map(day => <section className="statement-section trip-day" key={day}><h4>{operator.name} / {date(day)}</h4><Table columns={['Trip ID', 'Route', 'Pickup', 'Drop-off', 'Miles', 'Mileage band', 'Tier', 'Estimated Revenue']}>
           {ownTrips.filter(row => row.date === day).map(row => <tr key={row.shortId}><th>{row.shortId}</th><td>{row.route}</td><td>{clock(row.pickupAt, row.timezone)}</td><td>{clock(row.dropoffAt, row.timezone)}</td><td>{number(row.miles)}</td><td>{row.band}</td><td>{row.tier === null ? 'Pending' : row.tier ? `${row.tier}%` : 'Base'}</td><td>{money(row.coreCents + (row.incentiveCents || 0))}</td></tr>)}

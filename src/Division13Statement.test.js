@@ -93,3 +93,26 @@ test('only recalculated statements label additional hours as excluded from TUI',
     ...statement.calculation,version:16,additionalServicePolicy:'div13_core_first_v1'}}} />);
   expect(screen.queryByText(/Additional service excluded/)).not.toBeInTheDocument();
 });
+
+test.each(['draft','released'])('daily TUI hours in the %s VDP follow service dates across a signed route change', status => {
+  const base = { operatorId: 'operator', route: '302', status: 'complete', hours: 8, scheduledStartTime: '08:00' };
+  const additional = { ...base, date: week.from, scheduledStartTime: '06:00', additionalService: true, hours: 0,
+    additionalHours: 11 + 46 / 60, reason: 'Additional service outside Schedule A incentive hours.' };
+  const rows = Object.freeze([{ ...base, date: '2026-11-25' }, { ...base, date: '2026-11-17' }, additional]);
+  const terms = [ { from: week.from, through: week.from, schedule: { ...statement.terms[0].schedule,
+    signedSchedule: { effectiveFrom: '2026-10-01', routes: [{route:'301'}] } } },
+    { from: '2026-11-17', through: '2026-11-29', schedule: { ...statement.terms[0].schedule,
+      signedSchedule: { effectiveFrom: '2026-11-17', routes: [{route:'302'}] } } }];
+  const current = { ...statement, status, terms, calculation: { ...statement.calculation, version: 17,
+    additionalServicePolicy: 'div13_incentive_windows_v2', tui: { rows } } };
+  const {rerender}=render(<StatementDocument statement={current} />);
+  const section=screen.getByText('Daily TUI hours').parentElement;
+  expect([...section.querySelectorAll('tbody tr th')].map(th=>th.textContent)).toEqual(['Nov 16, 2026','Nov 17, 2026','Nov 25, 2026']);
+  expect(section).toHaveTextContent('11 h 46 min excluded from TUI');
+  expect(section).toHaveTextContent('Schedule A adds route 302 on Nov 17, 2026.');
+  expect(rows[2]).toBe(additional);
+  rerender(<StatementDocument statement={{...current,terms:statement.terms}} />);
+  expect(section).not.toHaveTextContent('Schedule A adds route');
+  rerender(<StatementDocument statement={{...current,calculation:{...current.calculation,additionalServicePolicy:'div13_core_first_v1'}}} />);
+  expect(section).not.toHaveTextContent('excluded from TUI');
+});

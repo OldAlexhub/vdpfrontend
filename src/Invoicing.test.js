@@ -173,3 +173,19 @@ test('paratransit trip counts and incentives follow the same eligible quantity a
   expect(screen.getByLabelText('Eligible')).toHaveValue(4);
   expect(screen.getByLabelText('Total fulfilled trips')).toHaveValue(14);
 });
+
+test('passengers await the external report and fare coverage distinguishes reported collections',async()=>{
+  const source={...evidence,notes:{passengers:'Enter the total from the external passenger report.'},
+    coverage:{...evidence.coverage,fareAmountTrips:3,fareExpectedTrips:10,reportedFareCents:525}};
+  global.fetch=jest.fn(async url=>response(url.includes('/source?')?{input,evidence:source}:
+    {...catalog,metricFields:[...metricFields,{key:'passengers',label:'Passengers transported',type:'count'}]}));
+  render(<Invoicing division={division} onSessionExpired={jest.fn()} />);
+  const passengers=await screen.findByLabelText('Passengers transported');
+  expect(passengers).toHaveValue(null);
+  expect(screen.getByText(/Enter the total from the external passenger report/)).toBeInTheDocument();
+  expect(screen.getByText(/Reported collections .*5[.]25/)).toBeInTheDocument();
+  fireEvent.change(passengers,{target:{value:'220'}});
+  expect(passengers).toHaveValue(220);
+  fireEvent.change(passengers,{target:{value:''}});
+  expect(passengers).toHaveValue(null);
+});
