@@ -136,7 +136,6 @@ function Ledger({ data, trips }) {
       <span>{results.length.toLocaleString()} {results.length === 1 ? 'line' : 'lines'}{trips && data.division.timezone && ' · ' + data.division.timezone}</span>
     </div>
     {!!previous.length && <p className="provider-coverage">Some lines differ from the pushed VDP. The Finalized view shows the pushed amounts. Current estimates exclude superseded amounts.</p>}
-    {!trips && <p className="provider-operator-note">Credits increase the subtotal and deductions reduce it. Toll expenses are shown separately. Weekly leases appear after the service week ends.</p>}
     {!!results.length ? <>
       <ReportTable title={trips ? 'Trip earnings' : 'Financial adjustments'} headers={headers}
         rows={results.slice((current - 1) * pageSize, current * pageSize)} cells={row => {

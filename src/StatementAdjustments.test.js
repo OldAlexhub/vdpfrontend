@@ -3,17 +3,18 @@ import StatementAdjustments from './StatementAdjustments';
 
 const props = { date: value => value, money: value => `$${(value / 100).toFixed(2)}`, adjustments: [], financial: { status: 'available' } };
 
-test('Division 13 separates matched toll expenses by week and excludes unresolved amounts', () => {
-  const weekly = [{ from: '2026-11-16', to: '2026-11-22' }, { from: '2026-11-23', to: '2026-11-29' }];
+test('Division 13 shows the transactions directly without internal notes or weekly commentary', () => {
   const toll = { category: 'tolls', treatment: 'expense', date: '2026-11-16', amountCents: 155 };
-  render(<StatementAdjustments {...props} divisionCode="DIV_13" weekly={weekly}
+  const { container } = render(<StatementAdjustments {...props} divisionCode="DIV_13"
     adjustments={[{ ...toll, id: 'debit' }, { ...toll, id: 'credit', amountCents: -20 }]}
-    financial={{ status: 'available', tollCoverage: { status: 'partial' }, reviewRecords: [{ ...toll, date: '2026-11-24', id: 'review' }] }} />);
-  const summary = screen.getByLabelText('Weekly toll expenses');
-  expect(summary).toHaveTextContent('do not reduce the subtotal');
-  expect(summary).toHaveTextContent('2026-11-16 – 2026-11-22 · 2 matched · $1.35');
-  expect(summary).toHaveTextContent('2026-11-23 – 2026-11-29 · No matched tolls · 1 unresolved · Partial coverage');
-  expect(summary).not.toHaveTextContent('$0.00');
+    financial={{ status: 'available', sourceNotices: ['Internal matching detail'], tollCoverage: { status: 'partial' },
+      reviewRecords: [{ ...toll, date: '2026-11-24', id: 'review' }] }} />);
+  const heading = screen.getByRole('heading', { name: 'Tolls, bonuses & deductions' });
+  expect(heading.nextElementSibling.querySelector('table')).toBe(screen.getByRole('table'));
+  expect(container).not.toHaveTextContent(/Warehouse source coverage|Internal matching detail|do not reduce|No matched tolls/i);
+  expect(screen.getAllByRole('row')).toHaveLength(4);
+  expect(screen.getByText('$-0.20')).toBeInTheDocument();
+  expect(screen.getByText('Unresolved')).toBeInTheDocument();
 });
 
 test('a reported deduction with unresolved ownership remains visible with its amount and exact problem', () => {
@@ -30,6 +31,9 @@ test('empty adjustments distinguish no records, unresolved records and a failed 
   expect(screen.getByText('No adjustments reported for this period.')).toBeInTheDocument();
   rerender(<StatementAdjustments {...props} financial={{ status: 'available', sourceReview: 4 }} />);
   expect(screen.getByText('4 adjustments need resolution. See Items to resolve.')).toBeInTheDocument();
+  rerender(<StatementAdjustments {...props} financial={{ status: 'available', sourceNotices: ['Internal detail'] }} />);
+  expect(screen.getByText('Adjustment details are incomplete.')).toBeInTheDocument();
+  expect(screen.queryByText(/Internal detail|available feeds/)).not.toBeInTheDocument();
   rerender(<StatementAdjustments {...props} financial={{ status: 'unavailable' }} />);
   expect(screen.getByText('Financial adjustments are temporarily unavailable.')).toBeInTheDocument();
 });

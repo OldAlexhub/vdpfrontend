@@ -118,7 +118,7 @@ function OperatorAdjustments({ path, revision, onSessionExpired, uber = false, f
     return <div className="operator-adjustments">
       <div className="adjustment-intro"><div><h3>Credits, deductions & tolls</h3></div></div>
       {!data.identityLinked && <p className="directory-notice">No unambiguous Orion operator link was found for this division.{uber && ' Uber refunds are matched separately by driver UUID.'}</p>}
-      {data.sourceNotices?.length > 0 && <details><summary>Warehouse source coverage</summary>
+      {data.sourceNotices?.length > 0 && <details><summary>Transaction availability</summary>
         {data.sourceNotices.map(notice => <p key={notice}>{notice}</p>)}
       </details>}
       {reviewCount > (data.reviewRecords?.length || 0) && <p className="directory-notice">{reviewCount - (data.reviewRecords?.length || 0)} related source records need an operator, division or duplicate-record review and are excluded from these totals.</p>}
