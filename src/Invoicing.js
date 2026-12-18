@@ -145,7 +145,7 @@ export default function Invoicing({division,onSessionExpired}) {
   }
   return <section className="invoicing" aria-label="Division 13 invoicing">
     <div className="invoice-heading"><div><h2>Invoicing</h2><p>CapMetro overflow service · Division 13</p></div>{catalog?.months.length>0&&<label>Service month<select aria-label="Invoice month" disabled={!!busy||dirty} value={month} onChange={event=>openMonth(event.target.value)}>{catalog.months.map(value=><option value={value} key={value}>{monthLabel(value)}</option>)}</select></label>}</div>
-    <p className="invoice-muted">Download the four invoice tabs at any time. Missing or incomplete figures stay blank.</p>
+    <p className="invoice-muted">Excel includes the figures shown here, including partial counts and amounts. Missing values and totals that depend on incomplete data stay blank.</p>
     {sourceNotice&&<p className="invoice-notice" role="status">{sourceNotice}</p>}
     {error&&<p className="form-error" role="alert">{error}{!input&&month&&<button disabled={!!busy} onClick={()=>openMonth(month)}>Try again</button>}</p>}{notice&&<p className="invoice-notice" role="status">{notice}</p>}{busy&&<p role="status">{busy}…</p>}
     {!catalog&&!error&&!busy&&<p role="status">Loading invoicing…</p>}
@@ -185,7 +185,7 @@ export default function Invoicing({division,onSessionExpired}) {
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.incidentsComplete} onChange={event=>update('incidentsComplete',event.target.checked)} />Incident log is complete, including confirmed none if there are no entries.</label></details>
       <div className="invoice-panel"><h3>Invoice review</h3><div className="invoice-fields"><label>Invoice notes<textarea disabled={locked} maxLength={2000} value={input.notes} onChange={event=>update('notes',event.target.value)} /></label><label>Review note / manual report reference<textarea disabled={locked} maxLength={2000} value={input.reviewNote} onChange={event=>update('reviewNote',event.target.value)} /></label></div>
         <label className="invoice-checkbox"><input type="checkbox" disabled={locked} checked={input.reviewed} onChange={event=>update('reviewed',event.target.checked)} />I reviewed the invoice rates, quantities, PDCs, month coverage and manual figures.</label>
-        {saved&&!editing&&<>{saved.gaps.length>0&&<ul className="invoice-gaps">{saved.gaps.map(gap=><li key={gap}>{gap}</li>)}</ul>}{saved.missingMetrics.length>0&&<p className="invoice-muted">The workbook leaves these metrics blank — {saved.missingMetrics.join(', ')}.</p>}</>}
+        {saved&&!editing&&<>{saved.gaps.length>0&&<ul className="invoice-gaps">{saved.gaps.map(gap=><li key={gap}>{gap}</li>)}</ul>}{saved.missingMetrics.length>0&&<p className="invoice-muted">Missing or partially reported metrics — {saved.missingMetrics.join(', ')}.</p>}</>}
         {editing&&<button className="invoice-primary" disabled={!!busy} onClick={save}>Save invoice version</button>}
       </div>
     </>}
