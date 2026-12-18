@@ -2,16 +2,23 @@ import { useEffect, useState } from 'react';
 import { api, apiUrl } from './api';
 import { documentUrl } from './documents';
 
-function FormPage({ page, fields, number }) {
+export function FormPage({ page, fields=[], number, children }) {
   const { width, height, runs, rules, calendar } = page;
   return <svg className="contract-sheet" viewBox={`0 0 ${width} ${height}`} aria-label={`Page ${number}`}>
     {rules.map(([x1,y1,x2,y2,strokeWidth],i) =>
       <line key={i} {...{x1,y1,x2,y2,strokeWidth}} stroke="black" />)}
-    {runs.map(({text,font,size,y,words},i) =>
-      <text key={i} x={words[0]} y={y} textLength={words[words.length-2]+words[words.length-1]-words[0]}
-        lengthAdjust={words.length===2?'spacingAndGlyphs':'spacing'} fontSize={size}
+    {runs.map(({text,font,size,y,words},i) => {
+      // Retain the print layout's word positions on justified lines and around
+      // fillable blanks, even when the browser substitutes a different font.
+      const positioned = words.length>4 || text.includes('__');
+      return <text key={i} x={words[0]} y={y} textLength={positioned?undefined:words[words.length-2]+words[words.length-1]-words[0]}
+        lengthAdjust="spacingAndGlyphs" fontSize={size}
         fontFamily={font.startsWith('sans')?'Arial, sans-serif':font==='mono'?'monospace':'Times New Roman, serif'}
-        fontWeight={font.endsWith('Bold')?'bold':'normal'}>{text}</text>)}
+        fontWeight={font.endsWith('Bold')?'bold':'normal'}>{positioned
+          ? text.split(/\s+/).flatMap((word,j)=>[j?' ':'',<tspan key={j} x={words[2*j]} y={y}
+            textLength={words[2*j+1]} lengthAdjust="spacingAndGlyphs">{word}</tspan>])
+          : text}</text>;
+    })}
     {calendar && <foreignObject x={calendar.x} y={calendar.y} width="444" height="525">
       <table className="contract-cycle-table">
         <thead><tr>{calendar.columns.map(name=><th key={name}>{name}</th>)}</tr></thead>
@@ -22,6 +29,7 @@ function FormPage({ page, fields, number }) {
       ? <image key={i} href={image} x={x*width} y={y*height} width={w*width} height={h*height} />
       : <text key={i} x={x*width+1} y={(y+h)*height-2.6} fontFamily="Arial, sans-serif" fill="#101f59"
           fontSize={Math.min(10.5,(w*width-2)/(Math.max(1,text.length)*0.6))}>{text}</text>)}
+    {children}
   </svg>;
 }
 

@@ -93,14 +93,53 @@ const closureDate = date => new Date(date+'T12:00:00Z').toLocaleDateString('en-U
   { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' });
 const amount = cents => Number.isSafeInteger(cents) ? money(cents) : '—';
 
+const tierName = tier => tier ? tier+'% tier' : 'Core rate';
+
+function ClosureWeek({ week }) {
+  return <section className="closure-week">
+    <div className="closure-heading">
+      <strong>Week of {closureDate(week.from)}</strong>
+      {Number.isFinite(week.target) && <small>{week.holidayDates?.length ? 'Holiday-adjusted target' : 'Weekly target'} · {number(week.target)} h</small>}
+    </div>
+    <ul className="closure-rows">
+      {week.rows.map((row,i)=><li key={i}>
+        <div><strong>Route {row.route}</strong><span>{closureDate(row.date)}</span><small>{row.label}</small></div>
+        <div className="closure-comparison">
+          {Number.isFinite(row.averageTrips) && <>
+            <div><span>Completed <b>{number(row.completedTrips)}</b></span><span>Day average <b>{number(row.averageTrips)}</b></span></div>
+            <small>{number(row.extraTrips)} extra trips · {row.sampleRoutes} open {row.sampleRoutes===1?'route':'routes'} sampled</small>
+            {row.extraTrips > 0 && row.mileageRoutes > 0 && row.mileageRoutes < row.sampleRoutes &&
+              <small>Verified mileage from {row.mileageRoutes} of {row.sampleRoutes} routes</small>}
+          </>}
+          {Number.isFinite(row.projected) && <>
+            <div><b>TUI {percent(week.attainment)} → {percent(row.projected)}</b><span>+{number(row.additionalHours)} h</span></div>
+            <div className="closure-track" aria-hidden="true">
+              <span style={{width:100*week.attainment+'%'}} />
+              <span style={{width:100*Math.max(0,row.projected-week.attainment)+'%'}} />
+            </div>
+          </>}
+        </div>
+        <div className="closure-extra">{row.reason ? <small>{row.reason}</small> :
+          <><strong>{amount(row.additionalCents)}</strong><small>Extra trips at projected rate</small>
+            <small>{tierName(row.tier)} → {tierName(row.projectedTier)}</small></>}</div>
+      </li>)}
+    </ul>
+    {Number.isFinite(week.projected) && <div className="closure-impact">
+      <span>Combined TUI <b>{percent(week.attainment)} → {percent(week.projected)}</b></span>
+      <span>Tier increase on completed trips <b>{amount(week.tierGainCents)}</b></span>
+      <span>Week’s potential gain <b>{amount(week.additionalCents)}</b></span>
+    </div>}
+    {week.projected != null && week.additionalCents == null && <p>Incomplete trip or rate data excludes this week from the total.</p>}
+  </section>;
+}
+
 function ClosureEarnings({ report, onSessionExpired }) {
   const result = useProviderReport('/provider/performance/closures',
     { profile:report.profile, ...report.period },onSessionExpired);
   const { data } = result;
-  const rows = data?.rows || [];
-  const scale = rows.reduce((max,row)=>Math.max(max,row.earnedCents || 0,row.averageCents || 0),1);
+  const weeks = data?.weeks || [], rows = weeks.flatMap(week => week.rows);
   return <section className="report-standards closure-report" aria-label="Closed route earnings">
-    <div className="closure-heading"><h3>What could your closed routes have earned?</h3><span>Core fare estimate</span></div>
+    <div className="closure-heading"><h3>What could your closed routes have earned?</h3><span>Schedule A estimate</span></div>
     {(!data || result.error) && <ReportStatus {...result} label="route estimates" />}
     {data && !rows.length && <p>No route closures reported for these dates.</p>}
     {!!rows.length && <>
@@ -109,32 +148,33 @@ function ClosureEarnings({ report, onSessionExpired }) {
         <div><strong>{amount(data.additionalCents)}</strong><span>Estimated additional earnings in total</span></div>
         <div><strong>{data.priced} of {rows.length}</strong><span>Closed route days estimated</span></div>
       </div>}
-      <p>Each route’s usual earnings are based on your trips on that route during the previous {data.lookbackDays} days.
-        We subtract the core fares already earned on the closure date.</p>
-      <div className="closure-legend"><span>Earned</span><span>Potential additional earnings</span></div>
-      <ul className="closure-rows">
-        {rows.map((row,i)=><li key={i}>
-          <div><strong>Route {row.route}</strong><span>{closureDate(row.date)}</span><small>{row.label}</small></div>
-          <div className="closure-comparison">
-            <div><span>Earned <b>{amount(row.earnedCents)}</b></span><span>Usual <b>{amount(row.averageCents)}</b></span></div>
-            {Number.isSafeInteger(row.earnedCents) && <div className="closure-track" aria-hidden="true">
-              <span style={{width:100*row.earnedCents/scale+'%'}} />
-              <span style={{width:100*(row.additionalCents || 0)/scale+'%'}} />
-            </div>}
-            {row.sampleDays > 0 && <small>Based on {row.sampleDays} comparable {row.sampleDays===1?'day':'days'}</small>}
-          </div>
-          <div className="closure-extra">{row.reason ? <small>{row.reason}</small> :
-            <><strong>{row.additionalCents>0?'+':''}{money(row.additionalCents)}</strong>
-              <small>{row.additionalCents>0?'Potential additional earnings':'Met or exceeded average'}</small></>}</div>
-        </li>)}
-      </ul>
+      <p>We compare your completed trips with the average on open routes in your division that day.
+        Each route shows how working its remaining hours could have changed your weekly TUI.</p>
+      <div className="closure-legend"><span>Actual weekly TUI</span><span>Potential increase from this route</span></div>
+      <div className="closure-weeks">{weeks.map(week => <ClosureWeek week={week} key={week.from} />)}</div>
       <details><summary>How estimates work</summary>
-        <p>We use days with completed trips, complete fare data and no reported closure. We apply your Schedule A rates
-          from the closure date to those trips. Multiple closures on the same route and date count once.
-          Only rows with a complete comparison contribute to the total and average.</p>
-        <p>These estimates exclude TUI, adjustments and income from covering another route. They do not change your VDP.</p>
+        <p>We subtract your completed trips from the same-day average and use verified mileage from open routes to price the difference under your Schedule A.
+          Each route counts once per date. We exclude standby and extra duties from the comparison.</p>
+        <p>We use the eligible duty window, reported breaks and the full week’s target. Overlapping hours count once per operator.
+          The combined TUI sets the projected rate for extra trips. Any higher rate on completed trips counts once for the week.</p>
+        <p>Totals include only complete estimates. They exclude adjustments and do not change your VDP.</p>
       </details>
     </>}
+  </section>;
+}
+
+function RouteExceptions({ exceptions }) {
+  if (exceptions === null) return <p>Compass route exceptions could not be verified.</p>;
+  if (!exceptions?.length) return null;
+  return <section className="route-exceptions">
+    <h4>Exceptions for your routes</h4>
+    <p>Compass applies these scheduling rules on the listed service dates.</p>
+    {exceptions.map((rule,index) => <details key={index}>
+      <summary>Route {rule.route} · {rule.field === 'revenueRatio' ? 'Revenue ratio '+percent(rule.value)
+        : rule.paidMinutes ? rule.paidMinutes+' min paid break' : rule.value+' min break deduction'}
+        {' · '}{rule.dates.length} {rule.dates.length === 1 ? 'day' : 'days'}</summary>
+      <p>Effective {closureDate(rule.effectiveFrom)}. Applies on {rule.dates.map(closureDate).join(', ')}.</p>
+    </details>)}
   </section>;
 }
 
@@ -162,6 +202,7 @@ function PerformanceAnalytics({ data, onSessionExpired }) {
       ].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       <p>Compass supplies on-time performance. Pivit uses requested pickup time plus the division window.
         {standards.sparePickupOtpPopulation && ' Spare uses the published window end for ' + (standards.sparePickupOtpPopulation === 'arrive_by_pickups' ? 'arrive-by pickups.' : 'all pickups.')}</p>
+      <RouteExceptions exceptions={standards.exceptions} />
     </section>
   </>;
 }

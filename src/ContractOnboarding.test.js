@@ -25,6 +25,8 @@ test('new warehouse profiles prepare a digital signing package without operation
   fireEvent.change(await screen.findByLabelText('Rate 1 amount'),{target:{value:'24.75'}});
   fireEvent.change(screen.getByLabelText('Signer full name'),{target:{value:'Alex Signer'}});
   expect(screen.queryByLabelText('Service terms')).not.toBeInTheDocument();
+  expect(screen.queryByText('Preview document')).not.toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([url])=>url.includes('/templates/'))).toBe(false);
   expect(screen.queryByLabelText('Contracted weekly core hours')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Contract timezone')).not.toBeInTheDocument();
   expect(screen.getByText('America/Chicago')).toBeInTheDocument();
@@ -48,6 +50,44 @@ test('new warehouse profiles prepare a digital signing package without operation
   expect(posted.documents[1].terms.contractCore).toBeUndefined();
   expect(onRefresh).toHaveBeenCalled();
   expect(global.fetch.mock.calls.some(([url])=>/\/versions$/.test(url))).toBe(false);
+});
+
+test('native templates publish revisions for new packages and keep earlier versions read only',async()=>{
+  const first={...templates[1],family:'agreement',id:'first',version:1,formHash:'original'};
+  const second={...first,id:'second',version:2,formHash:'new',kind:'wording'};
+  let published=false;
+  const layout=text=>({pages:[{width:612,height:792,rules:[],runs:[
+    {text,font:'serif',size:12,y:90,words:[54,50,107,60]}]}],
+    clauses:[{page:1,id:'1-1',text,boxes:[[54,78,113,14]]}]});
+  global.fetch=jest.fn(async(url,options)=>{
+    if(url.endsWith('/templates'))return response({templates:published?[{...second,versions:[second,first]}]:[first]});
+    if(url.endsWith('/wording/review'))return response({...layout('Revised terms'),formHash:'new'});
+    if(url.endsWith('/wording')){
+      const payload=JSON.parse(options.body);
+      expect(payload).toMatchObject({expectedVersion:1,formHash:'original',reviewedHash:'new',changes:[{id:'1-1',text:'Revised terms'}]});
+      published=true;
+      return response(second);
+    }
+    return response(layout(url.endsWith('second/form')?'Revised terms':'Original terms'));
+  });
+  const {container}=render(<Contracting division={division} view="templates" onSessionExpired={jest.fn()} onEngine={jest.fn()} />);
+  expect(await screen.findByText('Original terms')).toBeInTheDocument();
+  expect(container.querySelector('iframe')).toBeNull();
+  expect(screen.getByRole('button',{name:'Download PDF'})).toBeEnabled();
+  fireEvent.click(screen.getByRole('button',{name:'Edit wording'}));
+  fireEvent.change(screen.getByLabelText('Clause wording'),{target:{value:'Revised terms'}});
+  fireEvent.click(screen.getByRole('button',{name:'Review changes'}));
+  expect(await screen.findByText('Proposed version')).toBeInTheDocument();
+  expect(published).toBe(false);
+  fireEvent.click(screen.getByRole('button',{name:'Publish new version'}));
+  await screen.findByText('Version 2 published for new packages.');
+  await waitFor(()=>expect(screen.getByLabelText('Version history')).toHaveValue('second'));
+  expect(await screen.findByText('Revised terms')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Version history'),{target:{value:'first'}});
+  expect(await screen.findByText('Original terms')).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Edit wording'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Review fields'})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Download PDF'})).toBeEnabled();
 });
 
 test('reference library offers no upload controls',async()=>{

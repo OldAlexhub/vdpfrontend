@@ -76,7 +76,6 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
         return <section key={template.id} className="profile-contracts"><h4>{branchLabel(template.branch)}</h4>
           <ProfileContractFields preparing draft={draft} setDraft={setDraft} term={term} rateField={(index,key,value) => term('rates',draft.terms.rates.map((row,i) => i === index ? { ...row, [key]: value } : row))} isSchedule={template.branch === 'schedulea'} today={today} fuelBenchmarks={data.view.fuelBenchmarks || []} divisionId={division.id} on={on} onSessionExpired={onSessionExpired} routeOptions={data.contractRoutes} onRefreshRoutes={refreshRoutes} />
           <ContractFields fields={template.fields.filter(field=>template.branch!=='schedulea'||(field.key!=='contract_hours_per_week'&&!/^incentives\.\d+\.(number|days|start|end)$/.test(field.key)))} values={values[template.id] || {}} onChange={next => setValues(previous => ({ ...previous, [template.id]: next }))} known={{ 'contract.effectiveDate': on, 'contractor.company': person.company }} />
-          <details className="contract-extra"><summary>Preview document</summary><ContractDocument base={`${base}/templates/${template.id}`} doc={template} /></details>
         </section>;
       })}
       <button className="contract-primary" disabled={busy || !schedule || !agreement || !routesReady}>{busy ? 'Preparing…' : 'Prepare signing package'}</button>

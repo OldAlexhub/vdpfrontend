@@ -20,13 +20,14 @@ afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
 test('closed route comparisons load only on Performance analytics and explain missing history',async()=>{
   const period={from:'2026-11-16',to:'2026-11-29'};
-  global.fetch=jest.fn(async url=>url.includes('/closures?') ? ok({
-    lookbackDays:28,priced:1,additionalCents:12600,averageAdditionalCents:12600,
-    rows:[{route:'301',date:'2026-11-25',label:'Early Route Closure',sampleDays:9,
-      averageCents:24200,earnedCents:11600,additionalCents:12600},
-      {route:'302',date:'2026-11-24',label:'Closed to Cover Another Route',sampleDays:0,
-        earnedCents:0,reason:'No comparable days with complete trips'}],
-  }) : ok({...data,period,division:{...division,code:'DIV_13'},operators:[],
+  global.fetch=jest.fn(async url=>url.includes('/closures?') ? ok({priced:1,additionalCents:12600,averageAdditionalCents:12600,weeks:[{
+      from:'2026-11-23',target:50,holidayDates:['2026-11-26'],attainment:.86,projected:.94,tierGainCents:2600,additionalCents:12600,
+      rows:[{route:'301',date:'2026-11-25',label:'Early Route Closure',sampleRoutes:9,mileageRoutes:7,averageTrips:11,completedTrips:6,
+        extraTrips:5,additionalHours:4,projected:.94,tier:0,projectedTier:90,additionalCents:10000},
+        {route:'302',date:'2026-11-24',label:'Closed to Cover Another Route',reason:'Insufficient same-day routes'}],
+    }]}) : ok({...data,period,
+    standards:{exceptions:[{route:'301',field:'breakMinutes',value:0,paidMinutes:30,effectiveFrom:'2026-11-23',dates:['2026-11-25']},
+      {route:'303',field:'revenueRatio',value:.95,effectiveFrom:'2026-11-24',dates:['2026-11-24']}]},division:{...division,code:'DIV_13'},operators:[],
     provider:{...provider,summary:{closures:2}},daily:[]}));
   render(<ProviderPerformance />);
   const analytics=await screen.findByRole('button',{name:'Charts & analytics'});
@@ -34,11 +35,13 @@ test('closed route comparisons load only on Performance analytics and explain mi
   fireEvent.click(analytics);
   const panel=within(await screen.findByRole('region',{name:'Closed route earnings'}));
   expect(await panel.findByText('Route 301')).toBeInTheDocument();
-  expect(panel.getByText('+$126.00')).toBeInTheDocument();
-  expect(panel.getByText('$242.00')).toBeInTheDocument();
-  expect(panel.getByText('Based on 9 comparable days')).toBeInTheDocument();
-  expect(panel.getByText('1 of 2')).toBeInTheDocument();
-  expect(panel.getByText('No comparable days with complete trips')).toBeInTheDocument();
+  for (const label of ['$100.00','$26.00','5 extra trips · 9 open routes sampled','Verified mileage from 7 of 9 routes','1 of 2',
+    'TUI 86.0% → 94.0%','Core rate → 90% tier','Holiday-adjusted target · 50 h','Insufficient same-day routes']) {
+    expect(panel.getByText(label)).toBeInTheDocument();
+  }
+  expect(screen.getByText(/Route 301 · 30 min paid break/)).toBeInTheDocument();
+  expect(screen.getByText(/Route 303 · Revenue ratio 95.0%/)).toBeInTheDocument();
+  expect(panel.queryByText(/fare/i)).not.toBeInTheDocument();
   expect(global.fetch.mock.calls[1][0]).toContain('/performance/closures?profile=d%3Ap&from=2026-11-16&to=2026-11-29');
 });
 
