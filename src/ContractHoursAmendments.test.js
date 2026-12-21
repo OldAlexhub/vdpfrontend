@@ -15,18 +15,22 @@ test.each(['', '19.5'])('a backdated route amendment uses the dated provider sch
     view: { on: '2026-11-23', activeEngineId: schedule.id, schedules: [schedule] }, compassWeek: { hours: 19 },
   }) });
   render(<ContractHoursAmendments {...props} divisionCode="DIV_13" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Amend Schedule A routes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Amend Schedule A' }));
   fireEvent.change(screen.getByLabelText('Effective Monday'), { target: { value: '2026-11-23' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Load route windows' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Load Schedule A' }));
+  fireEvent.click(await screen.findByLabelText('Route windows'));
   expect(await screen.findByLabelText('Contract start 1')).toHaveValue('06:00');
   expect(global.fetch.mock.calls[0][0]).toMatch(/contracts\?on=2026-11-23$/);
   fireEvent.change(screen.getByLabelText('Contract days 1'), { target: { value: 'mon, tue, fri' } });
   fireEvent.change(screen.getByLabelText('Contract end 1'), { target: { value: '15:00' } });
   fireEvent.change(screen.getByLabelText('Reason / reference'), { target: { value: 'Dated route change' } });
-  if (hours) fireEvent.change(screen.getByLabelText('New weekly hours (optional)'), { target: { value: hours } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save route amendment' }));
+  if (hours) fireEvent.click(screen.getByLabelText('Contracted hours'));
+  if (hours) fireEvent.change(screen.getByLabelText('Weekly hours'), { target: { value: hours } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm and save' }));
   await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('2026-11-23'));
-  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({ effectiveFrom: '2026-11-23', expectedRevisionId: 'head',
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({ effectiveFrom: '2026-11-23', expectedRevisionId: 'head', expectedScheduleId: 'dated',
     reason: 'Dated route change', ...(hours ? { weeklyHours: Number(hours) } : {}),
     routeSchedule: { scheduleRevisionId: 'dated', routes: [{ ...route, days: ['MON', 'TUE', 'FRI'], end: '15:00' }] } });
 });
@@ -67,4 +71,38 @@ test('view-only staff can inspect amendment history without edit controls', () =
   expect(screen.getByText('Hours amendment history (1)')).toBeInTheDocument();
   expect(screen.getByText('Run-cut change')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Amend contracted hours' })).not.toBeInTheDocument();
+});
+
+test('a rate-only amendment reviews changed amounts, retains thresholds and never posts unrelated fields', async () => {
+  const schedule = { id: 'schedule', tuiMode: 'tui', selectedRevision: { id: 'dated' },
+    rules: { model: 'distance', baseMiles: 5, flatMiles: 8 },
+    rates: [{ role: 'core', label: 'Trip fare', amountCents: 1690 }],
+    tui: { enabled: true, method: 'distance_bands', tiers: [{ minPercent: 90, baseCents: 1820, middleCents: 2244, mileCents: 195 }] } };
+  global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({
+    owner: { type: 'provider', id: props.providerId }, hoursAmendments: value,
+    view: { on: '2026-11-23', activeEngineId: schedule.id, schedules: [schedule] },
+  }) });
+  render(<ContractHoursAmendments {...props} divisionCode="DIV_13" />);
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(screen.getByText('Amend Schedule A'));
+  fireEvent.change(screen.getByLabelText('Effective Monday'), { target: { value: '2026-11-23' } });
+  fireEvent.click(screen.getByText('Load Schedule A'));
+  fireEvent.click(await screen.findByLabelText('Rates'));
+  expect(screen.queryByLabelText('Tier 1 minimum percent')).toBeNull();
+  expect(screen.queryByText('Apply TUI')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Reason / reference'), { target: { value: 'Signed amendment' } });
+  fireEvent.click(screen.getByText('Review changes'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Change a rate');
+  fireEvent.change(screen.getByLabelText('Base trip fare'), { target: { value: '17.50' } });
+  fireEvent.click(screen.getByText('Review changes'));
+  expect(screen.getByText('$16.90')).toBeInTheDocument();
+  expect(screen.getByText('$17.50')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Back to edit'));
+  expect(screen.getByLabelText('Base trip fare')).toHaveValue('17.50');
+  fireEvent.click(screen.getByText('Review changes'));
+  fireEvent.click(screen.getByText('Confirm and save'));
+  await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('2026-11-23'));
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({ effectiveFrom: '2026-11-23', expectedRevisionId: null,
+    expectedScheduleId: 'dated', reason: 'Signed amendment', rateSchedule: { scheduleRevisionId: 'dated', amounts: [1750],
+      tiers: [{ baseCents: 1820, middleCents: 2244, mileCents: 195 }] } });
 });

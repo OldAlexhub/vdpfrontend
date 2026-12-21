@@ -40,7 +40,12 @@ function TemplateLibrary({ base, onSessionExpired, onEngine }) {
 export default function Contracting({ division, view, onSessionExpired, onProfile, onEngine, initialOwnerKey = '' }) {
   const can = usePermissions();
   const base = `/staff/divisions/${encodeURIComponent(division.id)}/contracting`;
-  const [data, setData] = useState(null), [revision, setRevision] = useState(0), [error, setError] = useState('');
+  const [result, setResult] = useState(null), [revision, setRevision] = useState(0), [error, setError] = useState('');
+  const endpoint = view === 'onboarding' ? base + '?view=onboarding' : base;
+  const data = result?.endpoint === endpoint ? result.data : null;
+  const refreshRequested = useRef(false);
+  const refreshProfiles = () => { refreshRequested.current = true; setRevision(value => value + 1); };
+  const [openRoutes, setOpenRoutes] = useState(null);
   const [selected, setSelected] = useState(null), [query, setQuery] = useState(''), [all, setAll] = useState(false), [saved, setSaved] = useState(false);
   const appliedOwner = useRef('');
   useEffect(() => {
@@ -50,10 +55,20 @@ export default function Contracting({ division, view, onSessionExpired, onProfil
     if (view === 'templates') return;
     const controller = new AbortController();
     setError('');
-    api(base, { signal: controller.signal }).then((value) => { if (!controller.signal.aborted) setData(value); }).catch((failure) => { if (!controller.signal.aborted) handleError(failure, onSessionExpired, setError); });
+    const url = refreshRequested.current ? endpoint + (view === 'onboarding' ? '&' : '?') + 'refresh=true' : endpoint;
+    refreshRequested.current = false;
+    api(url, { signal: controller.signal }).then(value => {
+      if (controller.signal.aborted) return;
+      setResult({ endpoint, data: value });
+      setOpenRoutes(value.openRouteCount);
+    }).catch(failure => {
+      if (controller.signal.aborted) return;
+      setOpenRoutes(null);
+      handleError(failure, onSessionExpired, setError);
+    });
     return () => controller.abort();
-  }, [base, revision, onSessionExpired, view]);
-  useEffect(() => { setData(null); setSelected(null); setSaved(false); }, [division.id]);
+  }, [endpoint, revision, onSessionExpired, view]);
+  useEffect(() => { setSelected(null); setSaved(false); }, [division.id]);
   useEffect(() => {
     const update = () => { if (document.visibilityState !== 'hidden') setRevision((value) => value + 1); };
     const timer = setInterval(update, 60000); window.addEventListener('focus', update);
@@ -66,13 +81,22 @@ export default function Contracting({ division, view, onSessionExpired, onProfil
   const filtered = data?.payees.filter((row) => (all || row.hasOperations) && row.name.toLowerCase().includes(query.trim().toLowerCase())) || [];
   const edit = (row) => { setSelected(row); setSaved(false); };
   return <section className="contracting">
-    <header className="contracting-heading"><div><span className="section-kicker">{view === 'onboarding' ? 'DIGITAL CONTRACTS' : 'RATES & SERVICE TERMS'}</span><h2>Contracting</h2></div><button onClick={() => setRevision((value) => value + 1)}>Refresh profiles</button></header>
+    <header className="contracting-heading">
+      <div><span className="section-kicker">{view === 'onboarding' ? 'DIGITAL CONTRACTS' : 'RATES & SERVICE TERMS'}</span><h2>Contracting</h2></div>
+      <div className="contracting-header-actions">
+        {view === 'onboarding' && data && division.serviceType !== 'uber' &&
+          <span className="contracting-open-routes" aria-live="polite">
+            {Number.isInteger(openRoutes) ? <><strong>{openRoutes}</strong> open {openRoutes === 1 ? 'route' : 'routes'}</> : 'Open routes unavailable'}
+          </span>}
+        <button onClick={refreshProfiles}>Refresh profiles</button>
+      </div>
+    </header>
     {error && <p className="form-error" role="alert">{error} <button onClick={() => setRevision((value) => value + 1)}>Try again</button></p>}
-    {view === 'onboarding' ? data ? <ContractOnboarding base={base} division={division} data={data} onSessionExpired={onSessionExpired} onRefresh={() => setRevision(value => value + 1)} /> : !error && <p role="status">Loading onboarding profiles...</p> : selected ? <>
+    {view === 'onboarding' ? data ? <ContractOnboarding base={base} division={division} data={data} onSessionExpired={onSessionExpired} onRouteCount={setOpenRoutes} onRefresh={() => setRevision(value => value + 1)} /> : !error && <p role="status">Loading onboarding profiles...</p> : selected ? <>
       <div className="contract-actions"><button onClick={() => setSelected(null)}>← All profiles</button>{can('assets.view') && <button onClick={() => onProfile(selected)}>View reporting</button>}</div>
       <h3>{selected.name}</h3>
       {saved && <p className="contract-notice" role="status">Profile terms saved.</p>}
-      <ProfileContracts key={`${division.id}:${selected.key}`} division={division} kind={selected.type === 'operator' ? 'operators' : 'providers'} id={selected.id} ownerKey={selected.key} onSessionExpired={onSessionExpired} onSaved={() => { setSaved(true); setRevision((value) => value + 1); }} />
+      <ProfileContracts checkRevision={revision} key={`${division.id}:${selected.key}`} division={division} kind={selected.type === 'operator' ? 'operators' : 'providers'} id={selected.id} ownerKey={selected.key} onSessionExpired={onSessionExpired} onSaved={() => { setSaved(true); setRevision((value) => value + 1); }} />
       {selected.type === 'provider' && <ProviderAccess divisionId={division.id} providerId={selected.id} />}
     </> : data ? <>
       <div className="contracting-toolbar"><h3>Provider & operator setup</h3><label>Search<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label className="contract-checkbox"><input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />Include profiles with no operations</label></div>

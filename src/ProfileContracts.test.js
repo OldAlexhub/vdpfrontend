@@ -24,7 +24,7 @@ test('a provider can enter hours first and only gets a mismatch once Compass has
   const waiting = show('awaiting_assignment', null);
   expect(await screen.findByText(/Awaiting Compass assignment/)).toBeInTheDocument();
   expect(screen.queryByText(/Hours differ/)).not.toBeInTheDocument();
-  expect(screen.getByText('Amend contracted hours')).toBeEnabled();
+  expect(screen.getByText('Amend Schedule A')).toBeEnabled();
   waiting.unmount();
   const assigned = show('different', 47.5);
   expect(await screen.findByText(/Hours differ · 48 signed, 47.5 assigned/)).toBeInTheDocument();
@@ -126,4 +126,27 @@ test('an operator who moved to a provider can still open their earlier individua
   fireEvent.change(await screen.findByLabelText('Contract owner'), { target: { value: owner.key } });
   expect(await screen.findByText(/Individual contract and statement for Alex Operator/)).toBeInTheDocument();
   expect(within(screen.getByRole('group', { name: 'Contract fields' })).getByRole('button', { name: 'Schedule A' })).toHaveAttribute('aria-pressed','true');
+});
+
+test('a refreshed Compass verification preserves an open amendment and removes the green mark if windows drift', async () => {
+  const provider = { ...owner, id: 'provider', key: 'provider:provider', type: 'provider' };
+  let status = 'pending_sync';
+  global.fetch = jest.fn(async () => response({ ...fixture, owner: provider, owners: [provider],
+    compassWeek: { from: '2026-11-23', hours: 48 },
+    comparison: { status: 'matching', signedHours: 48, hours: 48, verification: { status, routes: true } },
+    hoursAmendments: { history: [], expectedRevisionId: 'amendment', current: null } }));
+  const onSessionExpired = jest.fn();
+  const profile = step => <ProfileContracts division={division} kind="providers" id={provider.id} checkRevision={step} onSessionExpired={onSessionExpired} />;
+  const { rerender } = render(profile(0));
+  expect(await screen.findByText(/Waiting for the next Compass sync/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Amend Schedule A'));
+  fireEvent.change(screen.getByLabelText('Effective Monday'), { target: { value: '2026-11-30' } });
+  status = 'verified';
+  rerender(profile(1));
+  expect(await screen.findByText(/✓ Verified · Compass hours and route windows/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Effective Monday')).toHaveValue('2026-11-30');
+  status = 'routes_differ';
+  rerender(profile(2));
+  expect(await screen.findByText(/Compass routes, days or times differ/)).toBeInTheDocument();
+  expect(screen.queryByText(/✓ Verified/)).toBeNull();
 });

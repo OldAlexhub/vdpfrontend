@@ -64,3 +64,11 @@
   .contract-rate-unit { font-size: .72rem; }
   .profile-contracts .contract-entry-table input, .profile-contracts .contract-entry-table select, .profile-contracts .contract-entry-table textarea { padding-inline: 6px; font-size: .8rem; }
 }
+
+.profile-contracts .amendment-options { display:flex; gap:10px 20px; flex-wrap:wrap; padding:12px 0; }
+.profile-contracts .amendment-options label { display:flex; flex-direction:row; gap:6px; align-items:center; cursor:pointer; }
+.profile-contracts .amendment-options input { width:16px; height:16px; margin:0; accent-color:var(--primary); }
+.profile-contracts .amendment-review { padding:10px 0; overflow-wrap:anywhere; }
+.profile-contracts .assignment-verified { display:inline-flex; color:#125638; background:#e2f5ea; padding:5px 10px; font-weight:650; border-radius:6px; }
+.profile-contracts .assignment-pending { color:#754505; }
+.profile-contracts .schedule-settings > summary { padding:10px 0; font-size:.85rem; font-weight:600; cursor:pointer; }

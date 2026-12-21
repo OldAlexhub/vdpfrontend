@@ -232,7 +232,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {current.payee.type === 'operator' ? <p className="vdp-subtle">Independent operator - Internal statement</p> : !current.portalAvailable && <p className="vdp-subtle">Provider portal access is not configured. {can('contracts.view') && onResolve && <button onClick={() => routeTo('contracting')}>Open provider setup</button>}</p>}
         {current.payeeTransition && <p className="vdp-subtle">{transitionLabel(current)}. Service remains with its dated recipient.</p>}
         {!current.payeeTransition && current.relatedOperator && <p className="vdp-subtle">{recipientLink(current)}. Review the dated assignments in Items to resolve.</p>}
-        {current.hoursChanged && <p role="status">Contracted hours changed. Sync this VDP to update the draft.</p>}
+        {current.hoursChanged && <p role="status">Schedule A terms or contracted hours changed. Sync this VDP to update the draft.</p>}
         {current.incentiveChanged && <p role="status">Schedule A incentive rules changed. Refresh data before reviewing this draft.</p>}
         {current.holidaysChanged && <p role="status">Holiday dates changed. This draft needs recalculation.</p>}
         {current.compassHoursReview && <p className="statement-notice" role="status">Compare the contracted hours with Compass below or download the discrepancy in Items to resolve.</p>}

@@ -14,7 +14,7 @@ const label = value => ({ ready_to_prepare: 'Ready to prepare', awaiting_contrac
 const branchLabel = branch => branch === 'schedulea' ? 'Schedule A' : 'Service Agreement';
 const failure = (error, onSessionExpired, setError) => error.status === 401 ? onSessionExpired() : setError(error.message);
 
-export function ContractPreparation({ base, division, payee, today, onBack, onPrepared, onSessionExpired }) {
+export function ContractPreparation({ base, division, payee, today, onBack, onPrepared, onSessionExpired, onRouteCount }) {
   const [on, setOn] = useState(today), [data, setData] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [person, setPerson] = useState({ company: payee.name, signerName: payee.signerName || (payee.type === 'operator' ? payee.name : ''), title: '', email: '', phone: payee.phone || '' });
@@ -24,10 +24,11 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
     api(`${base}/prepare?${new URLSearchParams({ payeeKey: payee.key, on })}`, { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
       setData(result);
+      onRouteCount?.(result.openRouteCount);
       setDrafts(Object.fromEntries([...result.view.schedules, ...result.view.agreements].map(document => [document.id, contractDraft(document, result.today, on)])));
     }).catch(error => { if (!controller.signal.aborted) failure(error, onSessionExpired, setError); });
     return () => controller.abort();
-  }, [base, payee.key, on, onSessionExpired, optionsAttempt]);
+  }, [base, payee.key, on, onSessionExpired, optionsAttempt, onRouteCount]);
   const schedules = data?.templates.filter(row => row.branch === 'schedulea' && row.status === 'ready' && data.view.schedules.some(item => item.id === row.financeId)) || [];
   const schedule = schedules.find(row => row.id === scheduleId) || (schedules.length === 1 ? schedules[0] : null);
   const scheduleTerms = data?.view.schedules.find(row => row.id === schedule?.financeId);
@@ -42,6 +43,7 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
     try {
       const result = await api(`${base}/prepare?${new URLSearchParams({ payeeKey: payee.key, on, refresh: 'true' })}`);
       setData(previous => ({ ...previous, contractRoutes: result.contractRoutes }));
+      onRouteCount?.(result.openRouteCount);
     } catch (error) { failure(error, onSessionExpired, setError); } finally { setBusy(false); }
   }
   async function prepare(event) {
@@ -112,10 +114,10 @@ function ContractRecord({ base, contractId, onBack, onRefresh, onSessionExpired 
   </section>;
 }
 
-export default function ContractOnboarding({ base, division, data, onSessionExpired, onRefresh }) {
+export default function ContractOnboarding({ base, division, data, onSessionExpired, onRefresh, onRouteCount }) {
   const can=usePermissions();
   const [payee,setPayee]=useState(null),[contractId,setContractId]=useState(null),[tab,setTab]=useState('new'),[query,setQuery]=useState('');
-  if(payee)return <ContractPreparation base={base} division={division} payee={payee} today={data.today} onSessionExpired={onSessionExpired} onBack={()=>setPayee(null)} onPrepared={contract=>{setPayee(null);setContractId(contract.id);onRefresh();}} />;
+  if(payee)return <ContractPreparation base={base} division={division} payee={payee} today={data.today} onSessionExpired={onSessionExpired} onRouteCount={onRouteCount} onBack={()=>setPayee(null)} onPrepared={contract=>{setPayee(null);setContractId(contract.id);onRefresh();}} />;
   if(contractId)return <ContractRecord base={base} contractId={contractId} onBack={()=>{setContractId(null);onRefresh();}} onRefresh={onRefresh} onSessionExpired={onSessionExpired} />;
   const fresh=data.payees.filter(row=>row.onboarding?.stage==='ready_to_prepare');
   const signing=(data.contracts||[]).filter(row=>!['completed','voided'].includes(row.status));

@@ -2,6 +2,9 @@
 .contracting-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; flex-wrap: wrap; }
 .contracting-heading h2 { font-size: 1.7rem; margin: 5px 0; font-weight: 700; }
 .contracting-heading h3 { margin: 5px 0; }
+.contracting-header-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.contracting-open-routes { display: inline-flex; align-items: baseline; gap: 5px; font-size: .84rem; color: var(--muted); }
+.contracting-open-routes strong { color: var(--primary); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .contracting p { font-size: .85rem; line-height: 1.6; }
 .contracting-heading p { margin: 6px 0; color: var(--muted); }
 .contracting button { padding: 8px 11px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--primary); font: inherit; font-size: .8rem; cursor: pointer; }

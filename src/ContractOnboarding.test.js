@@ -3,7 +3,7 @@ import Contracting from './Contracting';
 import ContractOnboarding from './ContractOnboarding';
 
 const division={id:'division',code:'DIV_13',serviceType:'standard'};
-const payee={id:'provider',key:'provider:provider',type:'provider',name:'New Transit',hasOperations:false,onboarding:{stage:'ready_to_prepare',sourceStatus:'ONBOARDING'}};
+const payee={id:'provider',key:'provider:provider',type:'provider',name:'New Transit',hasOperations:false,onboarding:{stage:'ready_to_prepare',sourceStatus:'APPROVED FOR SERVICE'}};
 const data={today:'2026-12-07',payees:[payee],contracts:[]};
 const schedule={id:'schedule',name:'Trip schedule',tuiMode:'non_tui',agreementId:'agreement',rules:{model:'trip',baseMiles:5,flatMiles:8},rates:[{label:'Trip fare',role:'core',unit:'trip',amountCents:2000}],notes:[],latestRevisionId:null};
 const agreement={id:'agreement',name:'Service Agreement',tuiMode:'non_tui',notes:['Standard service agreement terms'],latestRevisionId:null};
@@ -111,4 +111,21 @@ test('retrying failed contract options keeps the form and restores open route se
   fireEvent.click(retry);
   expect(await screen.findByRole('checkbox', { name: /Select route 309/ })).toBeInTheDocument();
   expect(screen.getByLabelText('Signer full name')).toHaveValue('Alex Signer');
+});
+
+test('onboarding header reports route availability independently of profile search and refreshes both', async()=>{
+  const results=[1,0,null,2];
+  global.fetch=jest.fn(async()=>response({...data,openRouteCount:results.shift()}));
+  const {container}=render(<Contracting division={division} view="onboarding" onSessionExpired={jest.fn()} />);
+  const heading=container.querySelector('.contracting-heading');
+  await screen.findByText('New profiles (1)');
+  expect(heading).toHaveTextContent('1 open route');
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'missing'}});
+  expect(screen.queryByText('New Transit')).not.toBeInTheDocument();
+  expect(heading).toHaveTextContent('1 open route');
+  for(const label of ['0 open routes','Open routes unavailable','2 open routes']){
+    fireEvent.click(screen.getByRole('button',{name:'Refresh profiles'}));
+    await waitFor(()=>expect(heading).toHaveTextContent(label));
+  }
+  expect(global.fetch.mock.calls.at(-1)[0]).toContain('?view=onboarding&refresh=true');
 });
