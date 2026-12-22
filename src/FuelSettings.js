@@ -18,15 +18,15 @@ export default function FuelSettings({ value = blank, onChange, benchmarks = [],
       if (!controller.signal.aborted) setPrices(result);
     }).catch((failure) => {
       if (controller.signal.aborted) return;
-      if (failure.status === 401) onSessionExpired(); else setError('Published prices are temporarily unavailable.');
+      if (failure.status === 401) onSessionExpired(); else setError(orlando ? 'Saved Orlando prices are temporarily unavailable.' : 'Published prices are temporarily unavailable.');
     });
     return () => controller.abort();
   }, [orlando, value.mode, value.benchmark, divisionId, on, onSessionExpired]);
   const publishedPrices = value.mode !== 'off' && value.benchmark && <div className="engine-fuel-prices" aria-live="polite"><strong>Recent published prices</strong>{error || prices?.status === 'unavailable' ? <p>{error || 'The public price feed is temporarily unavailable.'}</p> : !prices ? <p>Loading EIA prices…</p> : <>{prices.observations.length ? <ul>{prices.observations.map((row) => <li key={row.week}>Week of {row.week}<strong>${row.price} / gallon</strong></li>)}</ul> : <p>No price has been published for these weeks.</p>}<a href={prices.url} target="_blank" rel="noreferrer">View EIA source</a></>}</div>;
   if (orlando) return <section className="contract-fuel"><strong>AAA Orlando regular</strong>
-    <p>Fuel applies at ${value.threshold} per gallon or higher on the service date.</p>
+    <p>Fuel applies at ${value.threshold} per gallon or higher on the service date. Statements use the saved daily price. Missing dates stay pending.</p>
     {prices?.observations?.length ? <ul>{prices.observations.slice(-7).map(row => <li key={row.date}>{row.date} · ${row.price} / gallon</li>)}</ul>
-      : <p>{error || (prices ? 'No dated observations available.' : 'Loading Orlando prices…')}</p>}
+      : <p>{error || (prices ? 'No prices saved for this period.' : 'Loading saved prices…')}</p>}
     <a href="https://gasprices.aaa.com/?state=FL" target="_blank" rel="noreferrer">View AAA report</a></section>;
   if (value.mode === 'fixed') return <p>Fixed fuel reimbursement per completed trip. No price threshold applies.</p>;
   if (compact) return <section className="contract-fuel" aria-label="Fuel reimbursement settings">
