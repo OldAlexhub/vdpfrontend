@@ -6,13 +6,14 @@ const blank = { mode: 'off', benchmark: '', threshold: '', comparison: 'gt', mpg
 const classes = [['sedan', 'Sedan'], ['minivan', 'Minivan'], ['mini_wav', 'Mini WAV'], ['big_wav', 'Big WAV']];
 export default function FuelSettings({ value = blank, onChange, benchmarks = [], divisionId, on, onSessionExpired, compact = false }) {
   const [prices, setPrices] = useState(null), [error, setError] = useState('');
+  const orlando = value.locationRequirement === 'Orlando';
   const change = (key, next) => onChange({ ...value, [key]: next });
   useEffect(() => {
     setPrices(null); setError('');
-    if (value.mode === 'off' || !value.benchmark || !on) return;
+    if (value.mode === 'off' || (!value.benchmark && !orlando) || !on) return;
     const controller = new AbortController();
     const from = new Date(Date.parse(on + 'T00:00:00Z') - 21 * 86400000).toISOString().slice(0, 10);
-    const query = new URLSearchParams({ benchmark: value.benchmark, from: from < '2026-01-01' ? '2026-01-01' : from, to: on });
+    const query = new URLSearchParams({ benchmark: orlando ? 'AAA_ORLANDO_REGULAR' : value.benchmark, from: from < '2026-01-01' ? '2026-01-01' : from, to: on });
     api(`/staff/divisions/${encodeURIComponent(divisionId)}/calculation-engine/fuel-prices?${query}`, { signal: controller.signal }).then((result) => {
       if (!controller.signal.aborted) setPrices(result);
     }).catch((failure) => {
@@ -20,8 +21,14 @@ export default function FuelSettings({ value = blank, onChange, benchmarks = [],
       if (failure.status === 401) onSessionExpired(); else setError('Published prices are temporarily unavailable.');
     });
     return () => controller.abort();
-  }, [value.mode, value.benchmark, divisionId, on, onSessionExpired]);
+  }, [orlando, value.mode, value.benchmark, divisionId, on, onSessionExpired]);
   const publishedPrices = value.mode !== 'off' && value.benchmark && <div className="engine-fuel-prices" aria-live="polite"><strong>Recent published prices</strong>{error || prices?.status === 'unavailable' ? <p>{error || 'The public price feed is temporarily unavailable.'}</p> : !prices ? <p>Loading EIA prices…</p> : <>{prices.observations.length ? <ul>{prices.observations.map((row) => <li key={row.week}>Week of {row.week}<strong>${row.price} / gallon</strong></li>)}</ul> : <p>No price has been published for these weeks.</p>}<a href={prices.url} target="_blank" rel="noreferrer">View EIA source</a></>}</div>;
+  if (orlando) return <section className="contract-fuel"><strong>AAA Orlando regular</strong>
+    <p>Fuel applies at ${value.threshold} per gallon or higher on the service date.</p>
+    {prices?.observations?.length ? <ul>{prices.observations.slice(-7).map(row => <li key={row.date}>{row.date} · ${row.price} / gallon</li>)}</ul>
+      : <p>{error || (prices ? 'No dated observations available.' : 'Loading Orlando prices…')}</p>}
+    <a href="https://gasprices.aaa.com/?state=FL" target="_blank" rel="noreferrer">View AAA report</a></section>;
+  if (value.mode === 'fixed') return <p>Fixed fuel reimbursement per completed trip. No price threshold applies.</p>;
   if (compact) return <section className="contract-fuel" aria-label="Fuel reimbursement settings">
     <ContractTable label="Fuel reimbursement fields">
       <ContractRow label="Fuel method">{(id) => <select aria-labelledby={id} value={value.mode} onChange={(event) => change('mode', event.target.value)}><option value="off">No fuel supplement</option><option value="trip">Per completed trip</option><option value="mileage">In-service mileage</option></select>}</ContractRow>

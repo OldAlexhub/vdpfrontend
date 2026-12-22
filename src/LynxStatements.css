@@ -1,0 +1,7 @@
+.lynx-dialog label, .lynx-review label {display:grid; gap:.45rem; font-weight:600; font-size:.875rem}
+.lynx-dialog input, .lynx-review input:not([type=checkbox]), .lynx-review select {width:100%; min-width:0; padding:.7rem; border:1px solid #c9d6e2; border-radius:7px; background:white; color:#172f48; box-sizing:border-box}
+.lynx-review {border:1px solid #cedbe4; padding:1rem; margin:.75rem 0; background:#f8fbfd; border-radius:10px}
+.lynx-review summary {cursor:pointer; font-weight:650}
+.lynx-review form {display:flex; align-items:end; flex-wrap:wrap; gap:1rem}
+.lynx-review fieldset label {display:inline-block; margin-right:.75rem}
+@media print { .lynx-review, .lynx-dialog {display:none} }

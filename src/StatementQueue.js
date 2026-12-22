@@ -9,6 +9,7 @@ import StatementDocument, { statementDate, statementMoney } from './StatementDoc
 import StatementQuestions from './StatementQuestions';
 import './Statements.css';
 import './StatementWorkflow.css';
+import { TicketUpload, StandbyReview } from './LynxStatements';
 import HolidayCalculation from './HolidayCalculation';
 
 const labels = { needs_refresh: 'Calculation changed', needs_data: 'Needs data', ready: 'Ready for review', reviewed: 'Reviewed', released: 'With provider' };
@@ -42,6 +43,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const [history, setHistory] = useState([]), [historyId, setHistoryId] = useState('');
   const [syncRequest, setSyncRequest] = useState(null);
   const [refreshError, setRefreshError] = useState('');
+  const [ticketsOpen,setTicketsOpen] = useState(false);
   const [holidayOpen, setHolidayOpen] = useState(false);
   const canGenerate = can('statements.edit') || can('statements.review');
   const { cycleId = '', year = '', payeeKey = '' } = selection;
@@ -56,7 +58,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     }).catch(failure => { if (!controller.signal.aborted) { if (failure.status === 401) requestError.current?.(); else setError(failure.message); } });
     return () => controller.abort();
   }, [base, year]);
-  useEffect(() => { setQueue(null); setSelected([]); setNotice(''); setRefreshError(''); setSyncRequest(null); setHolidayOpen(false); }, [base, cycleId]);
+  useEffect(() => { setQueue(null); setSelected([]); setNotice(''); setRefreshError(''); setSyncRequest(null); setHolidayOpen(false); setTicketsOpen(false); }, [base, cycleId]);
   useEffect(() => {
     if (!/^VDP-\d{4}-\d{2}-\d{2}$/.test(cycleId)) return;
     let disposed = false, timer, inFlight = false;
@@ -94,6 +96,13 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const finalized = tab === 'finalized';
   const rows = (queue?.rows || []).filter(row => !!row.readyForPayment === finalized);
   const canPush = !finalized && can('statements.release');
+  function lynxSaved(result) {
+    setTicketsOpen(false);
+    setNotice('Saved. Recalculating current drafts…');
+    setSyncRequest({ base, cycleId, id:result.run.id, kind:result.run.kind });
+    setQueue(previous => previous ? { ...previous, run:result.run } : previous);
+    setRevision(value => value+1);
+  }
   function changeTab(next) {
     if (tab === next) return;
     setHistoryId(''); setSelected([]); setSearch(''); setFilter('all'); setHolidayOpen(false);
@@ -203,9 +212,11 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         <label>Pay cycle<select value={cycleId} onChange={event => setSelection(previous => ({ ...previous, cycleId: event.target.value, payeeKey: '' }))}><option value="">Choose a completed cycle</option>{options?.cycles.slice().reverse().map(row => <option key={row.id} value={row.id}>{statementDate(row.startDate)} – {statementDate(row.endDate)}</option>)}</select></label>
         {canGenerate && tab === 'issues' && <button className="statement-primary" disabled={busy || !cycleId || syncing || queue?.run?.running} onClick={() => refreshSource()}>{syncing || busy ? 'Refreshing…' : 'Refresh data'}</button>}
         {canGenerate && tab === 'vdps' && !current && <button disabled={busy || !cycleId || syncing} onClick={() => refreshSource()}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
+        {canGenerate && tab === 'vdps' && division.code === 'DIV_6' && <button disabled={busy || syncing || !options?.cycles.some(c => c.id === cycleId)} onClick={() => setTicketsOpen(true)}>Returned tickets</button>}
         {canGenerate && tab === 'vdps' && division.code === 'DIV_13' && <button disabled={busy || !options?.cycles.some(row => row.id === cycleId) || syncing} onClick={() => setHolidayOpen(true)}>Holiday calculation</button>}
         {syncing || queue?.run?.running ? <span role="status">{runProgress(queue?.run)}</span> : queue?.run?.completedAt && <small>Updated {new Date(queue.run.completedAt).toLocaleTimeString()}</small>}
       </div>
+      {ticketsOpen && options?.cycles.some(c => c.id === cycleId) && <TicketUpload base={base} cycle={options.cycles.find(c => c.id === cycleId)} onSaved={lynxSaved} onClose={() => setTicketsOpen(false)} onSessionExpired={onSessionExpired} />}
       {holidayOpen && <HolidayCalculation base={base} cycle={options.cycles.find(row => row.id === cycleId)} onClose={() => setHolidayOpen(false)} onSessionExpired={onSessionExpired} onSubmitted={result => {
         setHolidayOpen(false); setNotice('Holiday dates saved. Recalculating provider and independent-operator statements for this cycle.');
         setSyncRequest({ base, cycleId, id: result.run.id, kind: 'holiday' });
@@ -234,6 +245,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {!current.payeeTransition && current.relatedOperator && <p className="vdp-subtle">{recipientLink(current)}. Review the dated assignments in Items to resolve.</p>}
         {current.hoursChanged && <p role="status">Schedule A terms or contracted hours changed. Sync this VDP to update the draft.</p>}
         {current.incentiveChanged && <p role="status">Schedule A incentive rules changed. Refresh data before reviewing this draft.</p>}
+        {current.ticketsChanged && <p role="status">Returned tickets changed. This draft needs recalculation.</p>}
         {current.holidaysChanged && <p role="status">Holiday dates changed. This draft needs recalculation.</p>}
         {current.compassHoursReview && <p className="statement-notice" role="status">Compare the contracted hours with Compass below or download the discrepancy in Items to resolve.</p>}
         {current.review && <p className="vdp-subtle">Reviewed by {current.review.by.name} · {new Date(current.review.at).toLocaleString()} · {statementMoney(current.review.amountCents)}</p>}
@@ -247,6 +259,8 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
             save={!finalized && canGenerate && !showingHistory && !syncing && !queue?.run?.running && document.status === 'draft'
               && document.calculation && !document.release && !current.release?.current
               && !document.legacyGroupedPayee && current.contentHash === document.contentHash ? saveAdjustment : undefined} />}
+        {division.code === 'DIV_6' && document?.status === 'draft' && !showingHistory && !finalized && !current.release?.current && canGenerate && !syncing && !queue?.run?.running &&
+          <StandbyReview key={document.contentHash} statement={document} base={base} onSaved={lynxSaved} onSessionExpired={onSessionExpired} />}
         {document && <StatementDocument statement={document} showGapList={showingHistory}
           onHoursCorrection={!finalized && !current.release?.current && canGenerate && !showingHistory && !syncing && !queue?.run?.running && document.status === 'draft'
             && current.id === document.id && current.contentHash === document.contentHash ? correctHours : undefined} />}

@@ -30,7 +30,7 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
     return () => controller.abort();
   }, [base, payee.key, on, onSessionExpired, optionsAttempt, onRouteCount]);
   const schedules = data?.templates.filter(row => row.branch === 'schedulea' && row.status === 'ready' && data.view.schedules.some(item => item.id === row.financeId)) || [];
-  const schedule = schedules.find(row => row.id === scheduleId) || (schedules.length === 1 ? schedules[0] : null);
+  const schedule = schedules.find(row => row.id === scheduleId) || schedules.find(row => row.financeId === data?.view.activeEngineId) || (schedules.length === 1 ? schedules[0] : null);
   const scheduleTerms = data?.view.schedules.find(row => row.id === schedule?.financeId);
   const agreements = data?.templates.filter(row => row.branch === 'serviceagreement' && row.status === 'ready' && row.tuiMode === schedule?.tuiMode && data.view.agreements.some(item => item.id === row.financeId)) || [];
   const agreement = agreements.find(row => row.id === agreementId) || agreements.find(row => row.financeId === scheduleTerms?.agreementId) || (agreements.length === 1 ? agreements[0] : null);
