@@ -69,7 +69,22 @@ function WeeklyTui({ week, asOf }) {
   </section>;
 }
 
+function LynxCoverage({ data }) {
+  const missingRate = data.rows.some(row => service(row) && row.rateCents == null);
+  const notices = [
+    missingRate && 'Some trips are awaiting a verified Schedule A rate.',
+    data.standbyPending && 'Standby availability is under review. Covered trips are excluded from estimated income until confirmed.',
+    data.ticketsPending && 'Returned tickets and collected cash are awaiting reconciliation.',
+    data.fuelPending && 'Fuel reimbursement is pending verification.',
+    data.unavailable && 'Adjustments are temporarily unavailable.',
+    !data.unavailable && !data.ticketsPending && !data.fuelPending && data.adjustmentsCents === null && 'Some adjustments or leases are pending.',
+  ].filter(Boolean);
+  if (!notices.length && data.partial) notices.push('Accounting is still verifying this cycle. Estimates include known amounts only.');
+  return notices.length ? <div className="provider-coverage">{notices.map(text => <div key={text}>{text}</div>)}</div> : null;
+}
+
 function Coverage({ data }) {
+  if (data.division.code === 'DIV_6') return <LynxCoverage data={data} />;
   const gaps = data.weekly.filter(week => week.clockCoverage);
   const missing = gaps.reduce((count, week) => count + week.clockCoverage.missing, 0);
   const dates = gaps.flatMap(week => week.clockCoverage.dates).map(day).join(', ');
@@ -90,6 +105,7 @@ function Coverage({ data }) {
 }
 
 function Analytics({ data }) {
+  const lynx = data.division.code === 'DIV_6';
   const dated = new Map();
   for (const row of data.rows.filter(service)) {
     const totals = dated.get(row.date) || { date: row.date };
@@ -101,16 +117,17 @@ function Analytics({ data }) {
   return <>
     <div className="report-analytics">
       <TrendChart title="Daily trip income" rows={[...dated.values()].sort((a, b) => a.date.localeCompare(b.date))}
-        choices={[['amountCents', 'Estimated income', money], ['coreCents', 'Core fare', money], ['incentiveCents', 'TUI incentive', money]]} />
+        choices={lynx ? [['amountCents', 'Estimated income', money]] :
+          [['amountCents', 'Estimated income', money], ['coreCents', 'Core fare', money], ['incentiveCents', 'TUI incentive', money]]} />
       <Breakdown title="Trip income by operator" format={money}
         rows={(data.byOperator || []).map(row => ({ label: row.name, value: row.incomeCents }))} />
     </div>
-    <section className="report-standards"><h3>Weekly TUI milestones</h3>
+    {!lynx && <section className="report-standards"><h3>Weekly TUI milestones</h3>
       <div className="tui-weeks">{data.weekly.map(week =>
         <WeeklyTui key={week.from} week={week} asOf={data.asOf || data.through} />)}</div>
       <p>{data.weekly.length ? 'Only verified time on the assigned incentive routes within the scheduled days and hours counts toward the weekly target. Time remaining rounds up to the next minute. Tier eligibility can change as more service is reported.'
         : 'Weekly TUI information is unavailable for this cycle.'}</p>
-    </section>
+    </section>}
   </>;
 }
 
@@ -124,7 +141,9 @@ function Ledger({ data, trips }) {
     .some(value => String(value || '').toLowerCase().includes(search.toLowerCase().trim())))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.pickupAt || '').localeCompare(a.pickupAt || ''));
   const pages = Math.max(1, Math.ceil(results.length / pageSize)), current = Math.min(page, pages);
-  const headers = trips ? ['Date', 'Trip', 'Operator', 'Route', 'Pickup', 'Drop-off', 'Miles', 'Core fare', 'TUI', 'Est. income', 'Status']
+  const lynx = data.division.code === 'DIV_6';
+  const headers = trips && lynx ? ['Date', 'Operator', 'Service', 'Units', 'Signed rate', 'Est. income', 'Status']
+    : trips ? ['Date', 'Trip', 'Operator', 'Route', 'Pickup', 'Drop-off', 'Miles', 'Core fare', 'TUI', 'Est. income', 'Status']
     : ['Date', 'Item', 'Operator', 'Treatment', 'Amount', 'Status'];
   return <>
     <div className="report-controls">
@@ -135,6 +154,7 @@ function Ledger({ data, trips }) {
         onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
       <span>{results.length.toLocaleString()} {results.length === 1 ? 'line' : 'lines'}{trips && data.division.timezone && ' · ' + data.division.timezone}</span>
     </div>
+    {lynx && trips && <p>Earnings are grouped by date and operator. View individual trips in Performance.</p>}
     {!!previous.length && <p className="provider-coverage">Some lines differ from the pushed VDP. The Finalized view shows the pushed amounts. Current estimates exclude superseded amounts.</p>}
     {!!results.length ? <>
       <ReportTable title={trips ? 'Trip earnings' : 'Financial adjustments'} headers={headers}
@@ -142,6 +162,9 @@ function Ledger({ data, trips }) {
           const badge = <span className={'report-line-status' + (row.finalized ? ' finalized' : '')}>{status(row)}</span>;
           const amount = <strong>{money(row.amountCents)}</strong>;
           if (!trips) return [day(row.date), row.label, row.operator || '—', row.treatment, amount, badge];
+          if (lynx) return [day(row.date), row.operator || '—', row.basis,
+            quantity(row.quantity) + ' ' + row.unit + (row.quantity === 1 ? '' : 's'),
+            money(row.rateCents), amount, badge];
           const reference = row.kind === 'summary' ? <>{quantity(row.quantity)} {row.unit}(s)<small>Summary only</small></>
             : filter === 'final' ? row.pushedReference || row.reference : row.reference;
           return [day(row.date), reference, row.operator || '—', row.route || '—',
@@ -177,7 +200,7 @@ export default function ProviderFinancials({ onSessionExpired, profile, onProfil
         <span>{data.provider.name} · Through {day(data.through)}</span>
       </div>
       {!data.completedTrips && !data.rows.length ? <p className="provider-empty">No trips or financial entries reported for this cycle.</p> : <div className="provider-metrics">
-        {[[ 'Estimated trip income', data.incomeCents ], ['Credits less deductions', data.adjustmentsCents], ['Estimated subtotal', data.subtotalCents]]
+        {[[ data.division.code === 'DIV_6' ? 'Estimated service income' : 'Estimated trip income', data.incomeCents ], ['Credits less deductions', data.adjustmentsCents], ['Estimated subtotal', data.subtotalCents]]
           .map(([label, value]) => <div key={label}><span>{label}</span><strong>{money(value)}</strong></div>)}
       </div>}
       <div className="report-freshness"><span>{Number.isFinite(data.completedTrips) ? quantity(data.completedTrips) + ' completed trips' : 'Trip count unavailable'}</span>

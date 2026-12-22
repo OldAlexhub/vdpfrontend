@@ -253,6 +253,40 @@ test('an empty Division 6 cycle starts once, then reads saved drafts on focus',a
   expect(JSON.parse(starts[0][1].body)).toEqual({cycleId:cycle.id,refresh:false});
 });
 
+test('LYNX shows Compass activity while VDPs are being calculated without exposing draft actions',async()=>{
+  const existing=global.fetch;
+  const metrics = {completedTrips:3164, revenueHours:100.123, otpPct:0.937};
+  let ready=false;
+  global.fetch=jest.fn(async(url,options)=>{
+    if(url.includes('statement-queue'))return response(ready
+      ? {rows:[{...readyRow,performance:metrics}],run:{running:false,errors:[]}}
+      : {rows:[],pending:[{payee,performance:metrics}],run:{phase:'assignments',running:true,errors:[]}});
+    return existing(url,options);
+  });
+  render(<StatementQueue division={{...division,code:'DIV_6'}}/>);
+  await screen.findByText('3,164 completed trips');
+  expect(screen.getByText('100.12')).toBeInTheDocument();
+  expect(screen.getByText('93.7%')).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.queryByText('Open VDP')).not.toBeInTheDocument();
+  ready=true;
+  fireEvent(window,new Event('focus'));
+  await screen.findByText('Open VDP');
+  expect(screen.getAllByText('3,164')).toHaveLength(1);
+  expect(screen.queryByText('Calculating VDP…')).not.toBeInTheDocument();
+  expect(global.fetch.mock.calls.some(([url])=>url.endsWith('statement-runs'))).toBe(false);
+});
+
+test('LYNX distinguishes incomplete counts and updates the visible total when searching',async()=>{
+  rows=[{...readyRow,performance:{completedTrips:0}}, {...readyRow,id:'second',payee:{...payee,id:'two',name:'Other Fleet'},performance:{completedTrips:null}}];
+  render(<StatementQueue division={{...division,code:'DIV_6'}}/>);
+  await screen.findByText('0 completed trips');
+  expect(screen.getByText(/Partial coverage/)).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'Other Fleet'}});
+  expect(screen.getByText('Trip counts pending')).toBeInTheDocument();
+  expect(screen.queryByText('0 completed trips')).not.toBeInTheDocument();
+});
+
 test('opening and polling a Division 13 queue only reads saved results',async()=>{
   let clock=Date.now();jest.spyOn(Date,'now').mockImplementation(()=>clock);
   render(<StatementQueue division={division}/>);

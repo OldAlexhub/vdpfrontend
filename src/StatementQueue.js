@@ -31,8 +31,33 @@ const holidayResult = run => run.errors.length ? 'Holiday calculation finished w
 const runProgress = run => run?.queued ? (run.kind === 'holiday' ? 'Holiday calculation queued behind the current calculation…' : 'Sync queued…')
   : run?.kind === 'holiday' ? run.phase === 'preparing' ? 'Loading stored cycle data…'
     : `Calculating holidays ${run.processed} / ${run.total}${run.currentPayee ? ` · ${run.currentPayee}` : ''}…`
-    : run?.phase === 'preparing' ? 'Loading Compass service and assignments…'
+    : run?.phase === 'preparing' ? 'Loading Compass service and trips…'
+    : run?.phase === 'assignments' ? 'Checking Compass standby assignments…'
+    : run?.phase === 'calculating' && run.total ? `Calculating ${run.processed} / ${run.total}…`
     : run?.phase === 'pivit' ? 'Refreshing Pivit…' : run?.refreshing ? 'Syncing data…' : `Calculating ${run?.processed || 0} / ${run?.total || 0}…`;
+
+const count = value => value.toLocaleString('en-US');
+function CompassTotals({ rows }) {
+  const reported = rows.filter(row => Number.isFinite(row.performance?.completedTrips));
+  if (!rows.length) return null;
+  const trips = reported.reduce((sum,row) => sum + row.performance.completedTrips, 0);
+  const partial = reported.length < rows.length || reported.some(row => row.performance.partialTrips);
+  return <div className="vdp-trip-total">
+    <strong>{reported.length ? `${count(trips)} completed trips` : 'Trip counts pending'}</strong>
+    <small>Compass · {count(rows.length)} {rows.length === 1 ? 'recipient' : 'recipients'} shown{reported.length > 0 && partial ? ' · Partial coverage' : ''}</small>
+  </div>;
+}
+
+function CompassCells({ performance: p }) {
+  return <>
+    <td><strong>{Number.isFinite(p?.completedTrips) ? count(p.completedTrips) : '—'}</strong>
+      {p?.partialTrips && <small>{p.completedTrips == null ? 'Pending' : 'Partial'}</small>}</td>
+    <td>{Number.isFinite(p?.revenueHours) ? p.revenueHours.toFixed(2) : '—'}
+      {p?.partialHours && p.revenueHours != null && <small>Partial</small>}</td>
+    <td>{Number.isFinite(p?.otpPct) ? (p.otpPct * 100).toFixed(1) + '%' : '—'}
+      {p?.partialOtp && p.otpPct != null && <small>Partial</small>}</td>
+  </>;
+}
 
 export default function StatementQueue({ division, onSessionExpired, onResolve }) {
   const can = usePermissions(), base = `/staff/divisions/${encodeURIComponent(division.id)}`;
@@ -75,14 +100,15 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         // Bootstrap a missing cycle once. Existing drafts, explicitly refreshed
         // cycles and read-only sessions never trigger a calculation here.
         const key = base + ':' + cycleId;
-        if (!disposed && initializeCycle && !data.run && !data.rows.length && !requestedCycles.current.has(key)) {
+        const starting = !disposed && initializeCycle && !data.run && !data.rows.length && !requestedCycles.current.has(key);
+        if (starting) {
           requestedCycles.current.add(key);
           const result = await api(base + '/statement-runs', { method:'POST', signal:controller.signal,
             body:JSON.stringify({ cycleId, refresh:false }) });
           if (!result.run?.id) throw new Error('Cannot start the draft calculation. Try Sync now.');
           data.run = result.run;
         }
-        if (!disposed) { setQueue(data); setError(''); timer = setTimeout(load, data.run?.running ? 1500 : 60000); }
+        if (!disposed) { setQueue(data); setError(''); timer = setTimeout(load, starting || data.run?.running ? 1500 : 60000); }
       } catch (failure) { if (!disposed) { if (failure.status === 401) requestError.current?.(); else { setError(failure.message); timer = setTimeout(load, 10000); } } }
       finally { inFlight = false; }
     }
@@ -144,7 +170,10 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   }, [base, current?.id, current?.contentHash, current?.release?.id, current?.release?.recall?.id, historyId]);
   const pushable = row => row.status === 'reviewed' && row.portalAvailable && !row.release?.current;
   const eligible = rows.filter(pushable), checked = eligible.filter(row => selected.includes(row.id));
-  const filtered = rows.filter(row => `${row.payee.name} ${recipientLink(row)}`.toLowerCase().includes(search.toLowerCase().trim()) && (filter === 'all' || (filter === 'questions' ? row.questionCount > 0 : row.status === filter)));
+  const lynx = division.code === 'DIV_6';
+  const matches = row => `${row.payee.name} ${recipientLink(row)}`.toLowerCase().includes(search.toLowerCase().trim());
+  const filtered = rows.filter(row => matches(row) && (filter === 'all' || (filter === 'questions' ? row.questionCount > 0 : row.status === filter)));
+  const pending = lynx && tab === 'vdps' && filter === 'all' ? (queue?.pending || []).filter(matches) : [];
   async function perform(action, success) {
     setBusy(true); setError(''); setNotice('');
     try { await action(); setNotice(success); setSelected([]); }
@@ -281,10 +310,21 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
         {!!current.questionCount && document?.stream && <StatementQuestions base={base} stream={document.stream} canReply={can('statements.respond')} onRefreshCycle={!finalized && canGenerate ? refreshSource : null} onSessionExpired={onSessionExpired} />}
       </> : queue && <><div className="vdp-toolbar"><label>Search providers<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>{!finalized && <label>Status<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All VDPs</option>{Object.entries(labels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}<option value="questions">Open questions</option></select></label>}
         {canPush && <><button disabled={busy || !eligible.length} onClick={() => setSelected(eligible.map(row => row.id))}>Select all reviewed providers ({eligible.length})</button><button className="statement-primary" disabled={busy || syncing || !checked.length || !!queue.run?.running} onClick={() => push(checked)}>Push selected ({checked.length})</button></>}
-      </div><div className="vdp-table-scroll"><table className={finalized ? "vdp-queue vdp-finalized" : "vdp-queue"} aria-label={finalized ? "Finalized VDPs" : "VDP review queue"}><thead><tr>{canPush && <th>Select</th>}<th>Recipient</th><th>{finalized ? 'Approved amount' : 'Calculated amount'}</th><th>{finalized ? 'Status' : 'Accounting'}</th>{finalized && <th>Pushed by Accounting</th>}<th>Provider approval</th><th>Questions</th><th>Action</th></tr></thead><tbody>{filtered.map(row => <tr key={row.id}>
+        {lynx && <CompassTotals rows={[...filtered, ...pending]} />}
+      </div><div className="vdp-table-scroll"><table className={finalized ? "vdp-queue vdp-finalized" : "vdp-queue"} aria-label={finalized ? "Finalized VDPs" : "VDP review queue"}><thead><tr>{canPush && <th>Select</th>}<th>Recipient</th>
+        {lynx && <><th>Completed trips</th><th>System utilization hours</th><th title="On-time performance">OTP</th></>}
+        <th>{finalized ? 'Approved amount' : 'Calculated amount'}</th><th>{finalized ? 'Status' : 'Accounting'}</th>{finalized && <th>Pushed by Accounting</th>}<th>Provider approval</th><th>Questions</th><th>Action</th></tr></thead><tbody>{filtered.map(row => <tr key={row.id}>
         {canPush && <td><input aria-label={`Select ${row.payee.name}`} type="checkbox" disabled={!pushable(row) || busy} checked={selected.includes(row.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, row.id] : previous.filter(id => id !== row.id))} /></td>}
-        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'}</small>{recipientLink(row) && <small>{recipientLink(row)}</small>}</th><td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{statusLabel(row, division)}</span>{row.compassHoursReview && <small>Compass hours need review</small>}</td>{finalized && <td>{row.release.by?.name}<small>{new Date(row.release.at).toLocaleString()}</small></td>}<td>{approvalLabel(row)}{finalized && <small>{new Date(row.release.approval.at).toLocaleString()}</small>}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
-      </tr>)}</tbody></table></div>{!filtered.length && <p>{finalized ? 'No matching finalized VDPs for this cycle.' : queue.run?.running ? 'VDPs will appear as they are calculated.' : !queue.rows.length && division.code === 'DIV_6' ? queue.run?.errors?.length ? 'Drafts could not be loaded. Check the errors above.' : queue.run ? 'No reportable service or adjustments found for this cycle.' : 'No saved drafts for this cycle.' : 'No matching VDPs for this cycle.'}</p>}</>}
+        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'}</small>{recipientLink(row) && <small>{recipientLink(row)}</small>}</th>
+        {lynx && <CompassCells performance={row.performance} />}
+        <td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{statusLabel(row, division)}</span>{row.compassHoursReview && <small>Compass hours need review</small>}</td>{finalized && <td>{row.release.by?.name}<small>{new Date(row.release.at).toLocaleString()}</small></td>}<td>{approvalLabel(row)}{finalized && <small>{new Date(row.release.approval.at).toLocaleString()}</small>}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
+      </tr>)}
+      {pending.map(row => <tr key={row.payee.type + ':' + row.payee.id}>
+        {canPush && <td />}
+        <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator' : 'Provider'}</small></th>
+        <CompassCells performance={row.performance} />
+        <td colSpan={5}><span className="vdp-status">{queue.run?.running ? 'Calculating VDP…' : 'Calculation incomplete'}</span></td>
+      </tr>)}</tbody></table></div>{!filtered.length && !pending.length && <p>{finalized ? 'No matching finalized VDPs for this cycle.' : queue.run?.running && !queue.rows.length && !queue.pending?.length ? lynx ? 'Waiting for published Compass trips for this pay cycle.' : 'VDPs will appear as they are calculated.' : !queue.rows.length && division.code === 'DIV_6' ? queue.run?.errors?.length ? 'Drafts could not be loaded. Check the errors above.' : queue.run ? 'No reportable service or adjustments found for this cycle.' : 'No saved drafts for this cycle.' : 'No matching VDPs for this cycle.'}</p>}</>}
     </>}
   </section>;
 }

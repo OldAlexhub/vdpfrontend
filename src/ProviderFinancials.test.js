@@ -45,6 +45,24 @@ test('closed route comparisons load only on Performance analytics and explain mi
   expect(global.fetch.mock.calls[1][0]).toContain('/performance/closures?profile=d%3Ap&from=2026-11-16&to=2026-11-29');
 });
 
+test('LYNX income shows daily units and signed rates without TUI or assumed fuel and cash', async () => {
+  const lynx = {...data,division:{...division,code:'DIV_6'},completedTrips:3,incomeCents:6600,
+    ticketsPending:true, fuelPending:true, subtotalCents:null, adjustmentsCents:null,weekly:[],
+    rows:[{kind:'summary',date:'2026-12-01',operator:'Casey',unit:'trip',quantity:3,rateCents:2200,
+      basis:'Reported completed trips',amountCents:6600,coreCents:6600,finalized:false}]};
+  global.fetch=jest.fn(async()=>ok(lynx));
+  render(<ProviderFinancials/>);
+  await screen.findByText('3 completed trips');
+  expect(screen.getByText('3 trips')).toBeInTheDocument();
+  expect(screen.getByText('$22.00')).toBeInTheDocument();
+  expect(screen.getAllByText('$66.00')).toHaveLength(2);
+  expect(screen.getByText(/Returned tickets and collected cash/)).toBeInTheDocument();
+  expect(screen.getByText(/Fuel reimbursement is pending/)).toBeInTheDocument();
+  expect(screen.queryByText(/TUI/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Charts & analytics'));
+  expect(screen.queryByText(/TUI/)).not.toBeInTheDocument();
+});
+
 test('financials separates pushed and estimated amounts and has trip and weekly analytics', async () => {
   global.fetch = jest.fn(async () => ok({ ...data, pushedAt: '2026-12-04T17:00:00Z',
     previous: [{ ...entry, amountCents: 1690, incentiveCents: 0, finalized: true }] }));

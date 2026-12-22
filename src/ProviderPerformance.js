@@ -79,7 +79,7 @@ function TripRows({ report, operator, onSessionExpired }) {
 function PerformanceTrips({ report, onSessionExpired }) {
   const operators = report.operators.filter(row => !row.pending);
   const [selected, setSelected] = useState('');
-  const operator = operators.find(row => row.id === selected) || operators[0];
+  const operator = operators.find(row => row.id === selected) || operators.find(row => row.summary?.completedTrips > 0) || operators[0];
   if (!operator) return <p className="provider-empty">No active operators.</p>;
   return <>
     <div className="report-controls"><label>Operator<select value={operator.id} onChange={event => setSelected(event.target.value)}>
