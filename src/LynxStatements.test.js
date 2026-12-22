@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LynxSummary, StandbyReview, TicketUpload } from './LynxStatements';
+import StatementDocument from './StatementDocument';
 import { api } from './api';
 
 jest.mock('./api', () => ({ api:jest.fn() }));
@@ -16,6 +17,24 @@ test('LYNX keeps standby potential and missing driver-days visible',() => {
   expect(screen.getByText(/potential guarantee \$220.00/)).toBeInTheDocument();
   expect(screen.getByText(/Waiting for matched/)).toBeInTheDocument();
 });
+test('a released transition shows the combined amount and two dated section subtotals',()=>{
+  const division={id:'division',code:'DIV_6',serviceType:'standard'};
+  const recipientSections=['operator','provider'].map((type,i)=>{
+    const payee={id:type,type,name:i?'New Company':'Original Operator'};
+    return {payee,provider:payee,cycle,division,totals:{},adjustments:[],financial:{},daily:[],operators:[],
+      weekly:[{from:i?'2026-11-23':cycle.startDate,summary:{completedTrips:1}}],
+      calculation:{knownSubtotalCents:i?2200:2000,gaps:[]},returnedTickets:{rows:[],totals:{},complete:true},
+      servicePeriod:i?{from:'2026-11-23',to:cycle.endDate}:{from:cycle.startDate,to:'2026-11-22'}};
+  });
+  render(<StatementDocument showReview={false} statement={{division,cycle,status:'released',version:1,provider:recipientSections[1].provider,
+    payeeTransition:{operatorName:'Original Operator',effectiveFrom:'2026-11-23'},review:{amountCents:4200},recipientSections}}/>);
+  expect(screen.getByText(/Released VDP amount.*42.00/)).toBeInTheDocument();
+  expect(screen.getByText('$20.00')).toBeInTheDocument();
+  expect(screen.getByText('$22.00')).toBeInTheDocument();
+  expect(screen.getByText(/Nov 16, 2026.*Nov 22, 2026/)).toBeInTheDocument();
+  expect(screen.getByText(/Nov 23, 2026.*Nov 29, 2026/)).toBeInTheDocument();
+});
+
 test('a standby review sends only the decision, supporting reference and current draft identity', async () => {
   const saved=jest.fn();
   api.mockResolvedValue({run:{id:'r'}});

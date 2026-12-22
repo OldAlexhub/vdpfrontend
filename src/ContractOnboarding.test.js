@@ -15,6 +15,17 @@ const templates=[{id:'template-s',financeId:'schedule',name:'Trip schedule',bran
 const response=body=>({ok:true,status:200,json:async()=>body});
 afterEach(()=>jest.restoreAllMocks());
 
+test('an empty onboarding queue shows the warehouse counts and opens profile setup',async()=>{
+  global.fetch=jest.fn(async()=>response({...data,payees:[],profileCounts:{total:73,operating:24},openRouteCount:0}));
+  const onViewChange=jest.fn();
+  render(<Contracting division={{...division,code:'DIV_6'}} view="onboarding" onViewChange={onViewChange} onSessionExpired={jest.fn()} />);
+  expect(await screen.findByText(/73 warehouse profiles/)).toHaveTextContent('24 with operations');
+  expect(screen.getByText('No new profiles awaiting contract preparation.')).toBeInTheDocument();
+  expect(screen.queryByText('Open routes unavailable')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'View profile setup'}));
+  expect(onViewChange).toHaveBeenCalledWith('contracts');
+});
+
 test('new warehouse profiles prepare a digital signing package without operations or uploaded documents',async()=>{
   const contract={id:'contract',number:'CF-TEST',token:'a'.repeat(43),status:'awaiting_contractor',effectiveDate:'2026-12-07',version:1,contractor:{company:'New Transit',signerName:'Alex Signer'},documents:[],events:[]};
   global.fetch=jest.fn(async(url,options)=>response(url.includes('/prepare?')?{today:data.today,contractRoutes,view:{schedules:[schedule],agreements:[agreement]},templates}:contract));

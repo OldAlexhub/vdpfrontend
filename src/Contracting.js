@@ -37,7 +37,7 @@ function TemplateLibrary({ base, onSessionExpired, onEngine }) {
   </section>;
 }
 
-export default function Contracting({ division, view, onSessionExpired, onProfile, onEngine, initialOwnerKey = '' }) {
+export default function Contracting({ division, view, onSessionExpired, onProfile, onEngine, onViewChange, initialOwnerKey = '' }) {
   const can = usePermissions();
   const base = `/staff/divisions/${encodeURIComponent(division.id)}/contracting`;
   const [result, setResult] = useState(null), [revision, setRevision] = useState(0), [error, setError] = useState('');
@@ -92,7 +92,7 @@ export default function Contracting({ division, view, onSessionExpired, onProfil
       </div>
     </header>
     {error && <p className="form-error" role="alert">{error} <button onClick={() => setRevision((value) => value + 1)}>Try again</button></p>}
-    {view === 'onboarding' ? data ? <ContractOnboarding base={base} division={division} data={data} onSessionExpired={onSessionExpired} onRouteCount={setOpenRoutes} onRefresh={() => setRevision(value => value + 1)} /> : !error && <p role="status">Loading onboarding profiles...</p> : selected ? <>
+    {view === 'onboarding' ? data ? <ContractOnboarding base={base} division={division} data={data} onViewChange={onViewChange} onSessionExpired={onSessionExpired} onRouteCount={setOpenRoutes} onRefresh={() => setRevision(value => value + 1)} /> : !error && <p role="status">Loading onboarding profiles...</p> : selected ? <>
       <div className="contract-actions"><button onClick={() => setSelected(null)}>← All profiles</button>{can('assets.view') && <button onClick={() => onProfile(selected)}>View reporting</button>}</div>
       <h3>{selected.name}</h3>
       {saved && <p className="contract-notice" role="status">Profile terms saved.</p>}

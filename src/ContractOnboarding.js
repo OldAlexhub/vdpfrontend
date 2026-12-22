@@ -114,7 +114,7 @@ function ContractRecord({ base, contractId, onBack, onRefresh, onSessionExpired 
   </section>;
 }
 
-export default function ContractOnboarding({ base, division, data, onSessionExpired, onRefresh, onRouteCount }) {
+export default function ContractOnboarding({ base, division, data, onSessionExpired, onRefresh, onRouteCount, onViewChange }) {
   const can=usePermissions();
   const [payee,setPayee]=useState(null),[contractId,setContractId]=useState(null),[tab,setTab]=useState('new'),[query,setQuery]=useState('');
   if(payee)return <ContractPreparation base={base} division={division} payee={payee} today={data.today} onSessionExpired={onSessionExpired} onRouteCount={onRouteCount} onBack={()=>setPayee(null)} onPrepared={contract=>{setPayee(null);setContractId(contract.id);onRefresh();}} />;
@@ -124,7 +124,11 @@ export default function ContractOnboarding({ base, division, data, onSessionExpi
   const history=(data.contracts||[]).filter(row=>['completed','voided'].includes(row.status));
   const rows=(tab==='new'?fresh:tab==='signing'?signing:history).filter(row=>(row.name||row.payee.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <section><div className="contract-document-tabs" aria-label="Onboarding stages">{[['new','New profiles',fresh.length],['signing','Signing',signing.length],['history','Completed / withdrawn',history.length]].map(([key,text,count])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{text} ({count})</button>)}</div>
+    {tab === 'new' && data.profileCounts && <div className="contract-actions">
+      <span>{data.profileCounts.total} warehouse {data.profileCounts.total === 1 ? 'profile' : 'profiles'} · {data.profileCounts.operating} with operations</span>
+      {onViewChange && <button type="button" onClick={() => onViewChange('contracts')}>View profile setup</button>}
+    </div>}
     <div className="contracting-toolbar"><h3>Digital onboarding</h3><label>Search profiles<input type="search" value={query} onChange={event=>setQuery(event.target.value)} /></label></div>
-    <div className="contract-table-scroll"><table className="contract-list" aria-label="Digital onboarding"><thead><tr><th>Profile</th><th>Status</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.key||row.id}><th>{row.name||row.payee.name}<small>{(row.type||row.payee.type)==='operator'?'Independent operator':'Provider'}</small></th><td>{tab==='new'?'Ready to prepare':label(row.status)}{tab==='new'&&<small>{row.onboarding.sourceStatus}</small>}</td><td>{tab==='new'?can('contracts.edit')&&<button onClick={()=>setPayee(row)}>Prepare contract</button>:<button onClick={()=>setContractId(row.id)}>Open contract</button>}</td></tr>)}</tbody></table>{!rows.length&&<p>{tab==='new'?'No new profiles awaiting contract preparation.':'No matching contracts.'}</p>}</div>
+    <div className="contract-table-scroll"><table className="contract-list" aria-label="Digital onboarding"><thead><tr><th>Profile</th><th>Status</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.key||row.id}><th>{row.name||row.payee.name}<small>{(row.type||row.payee.type)==='operator'?'Independent operator':'Provider'}</small></th><td>{tab==='new'?'Ready to prepare':label(row.status)}{tab==='new'&&<small>{row.onboarding.sourceStatus}</small>}</td><td>{tab==='new'?can('contracts.edit')&&<button onClick={()=>setPayee(row)}>Prepare contract</button>:<button onClick={()=>setContractId(row.id)}>Open contract</button>}</td></tr>)}</tbody></table>{!rows.length&&<p>{tab==='new' ? fresh.length ? 'No profiles match this search.' : 'No new profiles awaiting contract preparation.' : 'No matching contracts.'}</p>}</div>
   </section>;
 }

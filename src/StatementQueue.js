@@ -31,6 +31,7 @@ const holidayResult = run => run.errors.length ? 'Holiday calculation finished w
 const runProgress = run => run?.queued ? (run.kind === 'holiday' ? 'Holiday calculation queued behind the current calculation…' : 'Sync queued…')
   : run?.kind === 'holiday' ? run.phase === 'preparing' ? 'Loading stored cycle data…'
     : `Calculating holidays ${run.processed} / ${run.total}${run.currentPayee ? ` · ${run.currentPayee}` : ''}…`
+    : run?.phase === 'preparing' ? 'Loading Compass service and assignments…'
     : run?.phase === 'pivit' ? 'Refreshing Pivit…' : run?.refreshing ? 'Syncing data…' : `Calculating ${run?.processed || 0} / ${run?.total || 0}…`;
 
 export default function StatementQueue({ division, onSessionExpired, onResolve }) {
@@ -47,6 +48,9 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
   const [holidayOpen, setHolidayOpen] = useState(false);
   const canGenerate = can('statements.edit') || can('statements.review');
   const { cycleId = '', year = '', payeeKey = '' } = selection;
+  const requestedCycles = useRef(new Set());
+  const initializeCycle = division.code === 'DIV_6' && canGenerate && tab === 'vdps'
+    && !!options?.cycles.some(cycle => cycle.id === cycleId);
   const activeCycle = useRef(''); activeCycle.current = `${base}:${cycleId}`;
   const requestError = useRef(onSessionExpired); requestError.current = onSessionExpired;
   useEffect(() => { try { sessionStorage.setItem(memoryKey(division.id), JSON.stringify({ ...selection, showIssues: tab === 'issues', finalized: tab === 'finalized' })); } catch { /* Optional selector memory. */ } }, [selection, division.id, tab]);
@@ -68,6 +72,16 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       inFlight = true;
       try {
         const data = await api(`${base}/statement-queue?${new URLSearchParams({ cycleId })}`, { signal: controller.signal });
+        // Bootstrap a missing cycle once. Existing drafts, explicitly refreshed
+        // cycles and read-only sessions never trigger a calculation here.
+        const key = base + ':' + cycleId;
+        if (!disposed && initializeCycle && !data.run && !data.rows.length && !requestedCycles.current.has(key)) {
+          requestedCycles.current.add(key);
+          const result = await api(base + '/statement-runs', { method:'POST', signal:controller.signal,
+            body:JSON.stringify({ cycleId, refresh:false }) });
+          if (!result.run?.id) throw new Error('Cannot start the draft calculation. Try Sync now.');
+          data.run = result.run;
+        }
         if (!disposed) { setQueue(data); setError(''); timer = setTimeout(load, data.run?.running ? 1500 : 60000); }
       } catch (failure) { if (!disposed) { if (failure.status === 401) requestError.current?.(); else { setError(failure.message); timer = setTimeout(load, 10000); } } }
       finally { inFlight = false; }
@@ -76,7 +90,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     const onFocus = () => { if (window.document.visibilityState !== 'hidden') { clearTimeout(timer); load(); } };
     window.addEventListener('focus', onFocus);
     return () => { disposed = true; clearTimeout(timer); controller.abort(); window.removeEventListener('focus', onFocus); };
-  }, [base, cycleId, revision]);
+  }, [base, cycleId, revision, initializeCycle]);
   useEffect(() => {
     if (!syncRequest || syncRequest.base !== base || syncRequest.cycleId !== cycleId || !queue) return;
     if (!queue.run) {
@@ -195,7 +209,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
     setQueue(previous => previous ? { ...previous, run: result.run } : previous);
     setRevision(value => value + 1);
   }
-  const syncing = !!(syncRequest?.base === base && syncRequest?.cycleId === cycleId) || !!(queue?.run?.running && (queue.run.refreshing || ['holiday', 'hours'].includes(queue.run.kind)));
+  const syncing = !!(syncRequest?.base === base && syncRequest?.cycleId === cycleId) || !!(queue?.run?.running && (division.code === 'DIV_6' || queue.run.refreshing || ['holiday', 'hours'].includes(queue.run.kind)));
   const routeTo = (destination, record) => onResolve?.({ destination, payee: current.payee, cycle: current.cycle, ...(record ? { record } : {}) });
   return <section className="vdp-workspace" aria-label="VDP accounting workspace">
     <header className="vdp-heading"><div><h2>Statements</h2></div></header>
@@ -270,7 +284,7 @@ export default function StatementQueue({ division, onSessionExpired, onResolve }
       </div><div className="vdp-table-scroll"><table className={finalized ? "vdp-queue vdp-finalized" : "vdp-queue"} aria-label={finalized ? "Finalized VDPs" : "VDP review queue"}><thead><tr>{canPush && <th>Select</th>}<th>Recipient</th><th>{finalized ? 'Approved amount' : 'Calculated amount'}</th><th>{finalized ? 'Status' : 'Accounting'}</th>{finalized && <th>Pushed by Accounting</th>}<th>Provider approval</th><th>Questions</th><th>Action</th></tr></thead><tbody>{filtered.map(row => <tr key={row.id}>
         {canPush && <td><input aria-label={`Select ${row.payee.name}`} type="checkbox" disabled={!pushable(row) || busy} checked={selected.includes(row.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, row.id] : previous.filter(id => id !== row.id))} /></td>}
         <th scope="row">{row.payee.name}<small>{row.payee.type === 'operator' ? 'Independent operator · internal only' : 'Provider'}</small>{recipientLink(row) && <small>{recipientLink(row)}</small>}</th><td>{statementMoney(row.readiness.amountCents)}{!row.readiness.ready && <small>{division.code === 'DIV_13' ? 'Data details available' : `${row.readiness.gaps.length} items to resolve`}</small>}</td><td><span className={`vdp-status vdp-status-${row.status}`}>{statusLabel(row, division)}</span>{row.compassHoursReview && <small>Compass hours need review</small>}</td>{finalized && <td>{row.release.by?.name}<small>{new Date(row.release.at).toLocaleString()}</small></td>}<td>{approvalLabel(row)}{finalized && <small>{new Date(row.release.approval.at).toLocaleString()}</small>}</td><td>{row.questionCount || '—'}</td><td><button onClick={() => setSelection(previous => ({ ...previous, payeeKey: `${row.payee.type}:${row.payee.id}` }))}>Open VDP</button></td>
-      </tr>)}</tbody></table></div>{!filtered.length && <p>{finalized ? 'No matching finalized VDPs for this cycle.' : queue.run?.running ? 'VDPs will appear as they are calculated.' : 'No matching VDPs for this cycle.'}</p>}</>}
+      </tr>)}</tbody></table></div>{!filtered.length && <p>{finalized ? 'No matching finalized VDPs for this cycle.' : queue.run?.running ? 'VDPs will appear as they are calculated.' : !queue.rows.length && division.code === 'DIV_6' ? queue.run?.errors?.length ? 'Drafts could not be loaded. Check the errors above.' : queue.run ? 'No reportable service or adjustments found for this cycle.' : 'No saved drafts for this cycle.' : 'No matching VDPs for this cycle.'}</p>}</>}
     </>}
   </section>;
 }

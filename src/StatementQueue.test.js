@@ -232,6 +232,27 @@ test('a linked operator finds the existing provider draft by either name', async
   }
 });
 
+test('an empty Division 6 cycle starts once, then reads saved drafts on focus',async()=>{
+  rows=[];
+  let started=false;
+  const existing=global.fetch;
+  global.fetch=jest.fn(async(url,options)=>{
+    if(url.endsWith('statement-runs')){
+      started=true;
+      return response({run:{id:'initial',phase:'preparing',running:true,errors:[]}},202);
+    }
+    if(url.includes('statement-queue'))return response({rows:started?[readyRow]:[],run:null});
+    return existing(url,options);
+  });
+  render(<StatementQueue division={{...division,code:'DIV_6'}}/>);
+  await screen.findByText(/Loading Compass service/);
+  fireEvent(window,new Event('focus'));
+  await screen.findByRole('button',{name:'Open VDP'});
+  const starts=global.fetch.mock.calls.filter(([url])=>url.endsWith('statement-runs'));
+  expect(starts).toHaveLength(1);
+  expect(JSON.parse(starts[0][1].body)).toEqual({cycleId:cycle.id,refresh:false});
+});
+
 test('opening and polling a Division 13 queue only reads saved results',async()=>{
   let clock=Date.now();jest.spyOn(Date,'now').mockImplementation(()=>clock);
   render(<StatementQueue division={division}/>);
