@@ -1,3 +1,4 @@
+import { dartServices } from './dartPrograms';
 import StatementGaps from './StatementGaps';
 import { usePermissions } from './Permissions';
 import ContractBadge from './ContractBadge';
@@ -180,14 +181,20 @@ function VehicleProfile({ record, onProvider, onOperator }) {
   </section>;
 }
 
-export default function DivisionWorkspace({ division, divisions, statementStart, onStatementService, onBack, onSessionExpired }) {
+export default function DivisionWorkspace({ division, divisions, workspace = division, programPage, onProgramChange, statementStart, onStatementService, onBack, onSessionExpired }) {
   const can = usePermissions();
-  const [section, setSection] = useState(() => statementStart && can('statements.view') ? 'statements' : can('assets.view') ? 'assets' : can('contracts.view') ? 'contracting' : can('engines.view') ? 'calculation' : can('statements.view') ? 'statements' : division.code === 'DIV_13' && can('invoices.view') ? 'invoicing' : 'none');
-  const [expandedSections, setExpandedSections] = useState({ contracting: false, assets: true, calculation: false });
-  const [contractingView, setContractingView] = useState('onboarding');
+  const [section, setSection] = useState(() => {
+    const permission = { assets: 'assets.view', contracting: 'contracts.view', calculation: 'engines.view' };
+    if (programPage && permission[programPage.section] && can(permission[programPage.section])) return programPage.section;
+    if ((statementStart || workspace.programs) && can('statements.view')) return 'statements';
+    return Object.keys(permission).find(key => can(permission[key])) ||
+      (can('statements.view') ? 'statements' : division.code === 'DIV_13' && can('invoices.view') ? 'invoicing' : 'none');
+  });
+  const [expandedSections, setExpandedSections] = useState({ contracting: section === 'contracting', assets: section === 'assets', calculation: section === 'calculation' });
+  const [contractingView, setContractingView] = useState(programPage?.contractingView || 'onboarding');
   const [contractingOwnerKey, setContractingOwnerKey] = useState('');
   const [engineSelection, setEngineSelection] = useState(null);
-  const [engineView, setEngineView] = useState('schedules');
+  const [engineView, setEngineView] = useState(programPage?.engineView || 'schedules');
   const [navigationOpen, setNavigationOpen] = useState(false);
   const navigationToggle = useRef(null);
   const [providerActivity, setProviderActivity] = useState('active');
@@ -254,7 +261,14 @@ export default function DivisionWorkspace({ division, divisions, statementStart,
       </div>
     </aside>
     <div className="workspace-content">
-      <div className="division-detail-heading"><div><div className="section-kicker">{division.code.replaceAll('_', ' ')} / DIVISION WORKSPACE</div><h1>{division.name}</h1></div><span className="service-badge">{human(division.serviceType)}</span></div>
+      <div className="division-detail-heading"><div><div className="section-kicker">{workspace.code.replaceAll('_', ' ')} / DIVISION WORKSPACE</div><h1>{workspace.name}</h1></div>
+        {workspace.programs && section !== 'statements' ? <div className="dart-programs" role="group" aria-label="Division 3 service">
+          {workspace.programs.map(program => <button key={program.id} aria-pressed={program.id === division.id}
+            onClick={() => program.id !== division.id && onProgramChange(program.id, { section, contractingView, engineView })}>
+            {dartServices[program.code]}
+          </button>)}
+        </div> : <span className="service-badge">{human(division.serviceType)}</span>}
+      </div>
       <ScreenBoundary key={section}>
       {section === 'invoicing' ? <Invoicing division={division} onSessionExpired={onSessionExpired} /> : section === 'contracting' ? <Contracting division={division} initialOwnerKey={contractingOwnerKey} view={contractingView} onViewChange={setContractingView} onSessionExpired={onSessionExpired} onProfile={(payee)=>{if (!can('assets.view')) return; setSection('assets');setExpandedSections((value)=>({...value,assets:true}));open(payee.type==='operator'?'operators':'providers',payee.id);refresh();}} onEngine={(view,id)=>{if (!can('engines.view')) return; setEngineView(view);setEngineSelection(id);setSection('calculation');setExpandedSections((value)=>({...value,calculation:true}));}} /> : section === 'statements' ? <StatementQueue division={division} divisions={divisions} initialSelection={statementStart} onStatementService={onStatementService} onSessionExpired={onSessionExpired} onResolve={resolveStatement} /> : section === 'calculation' ? <CalculationEngine key={engineSelection || 'default'} initialDocumentId={engineSelection} division={division} view={engineView} onViewChange={setEngineView} onSessionExpired={onSessionExpired} onContracting={() => { if (!can('contracts.view')) return; setContractingOwnerKey(''); setSection('contracting'); setContractingView('contracts'); setExpandedSections((value) => ({ ...value, contracting: true })); }} /> : <>
       <form className="performance-period" onSubmit={applyPeriod}><div className="period-title"><Icon name="calendar" width="19" height="19" /><div><strong>Reporting period</strong><span>{period ? 'Custom dates' : firstDate ? `Since ${dateLabel(firstDate)}` : 'Full history'}</span></div></div><label>From<input type="date" required min={firstDate} max={asOf} value={displayedPeriod.from} onChange={(event) => setDraft({ ...displayedPeriod, from: event.target.value })} /></label><label>Through<input type="date" required min={firstDate} max={asOf} value={displayedPeriod.to} onChange={(event) => setDraft({ ...displayedPeriod, to: event.target.value })} /></label><button className="period-apply" type="submit" disabled={!firstDate || !asOf}>Apply</button><button type="button" className="warehouse-text-button" onClick={() => { setPeriod(null); setDraft(null); setPage(1); setRangeError(''); refresh(); }}>Full history</button><button type="button" className="refresh-divisions" disabled={directory.loading} aria-label="Refresh warehouse data" onClick={refresh}><Icon name="refresh" width="16" height="16" />Refresh</button></form>

@@ -541,3 +541,19 @@ test('a missing DART cycle starts each permitted program once, even for the same
   render(<StatementQueue division={ada} divisions={[ada,go]} onStatementService={jest.fn()} />);
   await waitFor(()=>expect(runs).toEqual(['ada','go'].map(id=>[id,{cycleId:cycle.id,refresh:false}])));
 });
+
+test('verified dual service groups a provider once while retaining both service rows and action scopes', async () => {
+  const ada = { id: 'ada', code: 'DIV_3', serviceType: 'standard' };
+  const go = { id: 'go', code: 'DIV_3GL', serviceType: 'standard' };
+  const original = global.fetch, switchService = jest.fn();
+  global.fetch = jest.fn((url, options) => url.endsWith('/statement-dart-providers')
+    ? response({ providers: [payee.id] }) : original(url, options));
+  render(<StatementQueue division={ada} divisions={[ada,go]} onStatementService={switchService} />);
+  const table = await screen.findByRole('table', {name:'VDP review queue'});
+  const goRow = (await within(table).findByText('GoLink')).closest('tr');
+  expect(within(table).getAllByText(payee.name)).toHaveLength(1);
+  expect(within(table).getByText(payee.name)).toHaveAttribute('rowspan','2');
+  expect(within(table).getAllByRole('button', {name:'Open VDP'})).toHaveLength(2);
+  fireEvent.click(within(goRow).getByRole('button', {name:'Open VDP'}));
+  expect(switchService).toHaveBeenCalledWith(go.id, expect.objectContaining({cycleId: cycle.id, payeeKey: 'provider:provider'}));
+});

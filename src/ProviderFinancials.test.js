@@ -226,7 +226,7 @@ test('three provider workspaces keep performance and financials available before
 });
 
 test('an unpriced standard duty reports the observed units without implying a zero rate or a mileage fare', async () => {
-  global.fetch = jest.fn(async () => ok({...data, division:{...division,code:'DIV_8'}, serviceSummary:true,
+  global.fetch = jest.fn(async () => ok({...data, division:{...division,code:'DIV_7'}, serviceSummary:true,
     partial:true, incomeCents:null, subtotalCents:null, weekly:[], rows:[{kind:'summary', date:entry.date,
       basis:'Schedule A pending', trips:3, hours:4, amountCents:null, rateCents:null}]}));
   render(<ProviderFinancials />);

@@ -106,3 +106,43 @@ test('Assets is the parent section and the payment schedule is absent from navig
   expect(global.fetch.mock.calls.some(([url]) => url.startsWith('/api/staff/pay-cycles'))).toBe(false);
   await screen.findByRole('group', { name: 'providers activity' });
 });
+
+const ada = { ...divisions[1], id: 'ada', code: 'DIV_3', name: 'Division 3 - ADA', active: true };
+const go = { ...ada, id: 'go', code: 'DIV_3GL', name: 'Division 3 - GoLink' };
+
+test('one searchable DART card opens the shared VDP queue and preserves the program on Assets', async () => {
+  const cycle = { id: 'VDP-2026-11-16', startDate:'2026-11-16', endDate:'2026-11-29' };
+  global.fetch = jest.fn(async url => {
+    if (url.endsWith('/staff/divisions')) return response([go, ada, divisions[1]]);
+    return { ok: true, status: 200, json: async () =>
+      url.includes('/statement-options') ? { cycles: [cycle], asOf: '2026-12-22' } :
+      url.includes('/statement-queue') ? { rows: [], run: { running: false, errors: [] } } : { providers: [] } };
+  });
+  mount();
+  const label = 'Open Division 3 - ADA & GoLink';
+  await screen.findByRole('button', { name: label });
+  expect(screen.getByText('Showing 2 of 2 divisions')).toBeInTheDocument();
+  for (const value of ['ADA', 'GoLink', 'DIV_3GL']) {
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+    expect(screen.getByText('Showing 1 of 2 divisions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  await screen.findByRole('table', { name: 'VDP review queue' });
+  await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url.includes('/go/statement-queue?'))).toBe(true));
+  expect(global.fetch.mock.calls.some(([url]) => url.includes('/ada/statement-queue?'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Assets' }));
+  fireEvent.click(screen.getByRole('button', { name: 'GoLink' }));
+  await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url.includes('/go/directory?'))).toBe(true));
+  expect(screen.getByRole('button', { name: 'GoLink' })).toHaveAttribute('aria-pressed', 'true');
+  expect(document.title).toBe('Division 3 - ADA & GoLink | Compass Finance');
+});
+
+test('a GoLink-only staff member gets only their own program', async () => {
+  global.fetch.mockResolvedValueOnce(response([go]));
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Division 3 - GoLink' }));
+  await screen.findByRole('heading', { name: go.name });
+  expect(screen.queryByRole('group', { name: 'Division 3 service' })).toBeNull();
+  expect(global.fetch.mock.calls.some(([url]) => url.includes('/ada/') || url.includes('dart-providers'))).toBe(false);
+});
