@@ -32,6 +32,7 @@ function DivisionCard({ division, onSelect }) {
 export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUpdated }) {
   const directory = useDivisions(onSessionExpired);
   const [query, setQuery] = useState('');
+  const [statementStart, setStatementStart] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [selectionNotice, setSelectionNotice] = useState('');
   const [signingOut, setSigningOut] = useState(false);
@@ -60,7 +61,8 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
     try { await onLogout(); } catch (error) { setLogoutError(error.message); } finally { setSigningOut(false); }
   }
 
-  function selectDivision(id) {
+  function selectDivision(id, statement = null) {
+    setStatementStart(statement);
     setSelectionNotice('');
     setSelectedId(id);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -85,7 +87,7 @@ export default function StaffPortal({ user, onLogout, onSessionExpired, onUserUp
       <main className={'division-main' + (selectedDivision ? ' division-main-workspace' : '')}>
         {logoutError && <div className="form-error" role="alert">{logoutError}</div>}
         <ScreenBoundary key={showSettings ? 'settings' : selectedId || 'divisions'}>
-        {showSettings ? <Settings user={user} onBack={() => setShowSettings(false)} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /> : selectedDivision ? <DivisionWorkspace key={selectedDivision.id} division={selectedDivision} onBack={backToDivisions} onSessionExpired={onSessionExpired} /> : <>
+        {showSettings ? <Settings user={user} onBack={() => setShowSettings(false)} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /> : selectedDivision ? <DivisionWorkspace key={selectedDivision.id} division={selectedDivision} divisions={directory.divisions} statementStart={statementStart} onStatementService={selectDivision} onBack={backToDivisions} onSessionExpired={onSessionExpired} /> : <>
           <section className="division-hero" aria-labelledby="division-title">
             <span className="division-eyebrow">WELCOME BACK, {firstName.toUpperCase()}</span>
             <h1 id="division-title">Choose your division.</h1>

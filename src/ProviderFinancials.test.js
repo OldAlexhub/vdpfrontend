@@ -224,3 +224,14 @@ test('three provider workspaces keep performance and financials available before
   await waitFor(() => expect(screen.getByText('00342')).toBeInTheDocument());
   expect(global.fetch.mock.calls.some(([url]) => url.includes('/statements'))).toBe(false);
 });
+
+test('an unpriced standard duty reports the observed units without implying a zero rate or a mileage fare', async () => {
+  global.fetch = jest.fn(async () => ok({...data, division:{...division,code:'DIV_8'}, serviceSummary:true,
+    partial:true, incomeCents:null, subtotalCents:null, weekly:[], rows:[{kind:'summary', date:entry.date,
+      basis:'Schedule A pending', trips:3, hours:4, amountCents:null, rateCents:null}]}));
+  render(<ProviderFinancials />);
+  const region = await screen.findByRole('region', {name:'Service earnings'});
+  expect(within(region).getByText('Schedule A pending')).toBeInTheDocument();
+  expect(within(region).getByText(/3 trips.*4 hr/)).toBeInTheDocument();
+  expect(within(region).queryByText('Miles')).toBeNull();
+});

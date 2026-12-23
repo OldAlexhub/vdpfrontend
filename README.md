@@ -1,6 +1,6 @@
 # Compass Finance client
 
-React staff and provider workspaces, currently enabled for Division 13 only. The division-selection landing page remains available as the entry point for future divisions; the server owns the enabled-division policy and authorization.
+React staff and provider workspaces share the server-authorized division picker. Division 3 staff with both permissions see ADA and GoLink in one VDP queue. Opening a row selects its service for accounting and follow-up.
 
 ## Run and verify
 

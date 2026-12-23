@@ -29,6 +29,12 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
     }).catch(error => { if (!controller.signal.aborted) failure(error, onSessionExpired, setError); });
     return () => controller.abort();
   }, [base, payee.key, on, onSessionExpired, optionsAttempt, onRouteCount]);
+  const automaticField = field => {
+    if (field.key === 'ada_hours_per_week') return division.code !== 'DIV_3GL';
+    if (field.key === 'golink_hours_per_week') return division.code === 'DIV_3GL';
+    if (field.key === 'contract_hours_per_week' || /^incentives\.\d+\.(number|days|start|end)$/.test(field.key)) return true;
+    return schedule?.financeId === 'div7-extended' && /^rates\.(core_rate_guarantee|top_up_incentive|incentive_hourly_rate|bonus_rate)$/.test(field.key);
+  };
   const schedules = data?.templates.filter(row => row.branch === 'schedulea' && row.status === 'ready' && data.view.schedules.some(item => item.id === row.financeId)) || [];
   const schedule = schedules.find(row => row.id === scheduleId) || schedules.find(row => row.financeId === data?.view.activeEngineId) || (schedules.length === 1 ? schedules[0] : null);
   const scheduleTerms = data?.view.schedules.find(row => row.id === schedule?.financeId);
@@ -77,7 +83,7 @@ export function ContractPreparation({ base, division, payee, today, onBack, onPr
         const term = (key,value) => setDraft(previous => ({ ...previous, terms: { ...previous.terms, [key]: value } }));
         return <section key={template.id} className="profile-contracts"><h4>{branchLabel(template.branch)}</h4>
           <ProfileContractFields preparing draft={draft} setDraft={setDraft} term={term} rateField={(index,key,value) => term('rates',draft.terms.rates.map((row,i) => i === index ? { ...row, [key]: value } : row))} isSchedule={template.branch === 'schedulea'} today={today} fuelBenchmarks={data.view.fuelBenchmarks || []} divisionId={division.id} on={on} onSessionExpired={onSessionExpired} routeOptions={data.contractRoutes} onRefreshRoutes={refreshRoutes} />
-          <ContractFields fields={template.fields.filter(field=>template.branch!=='schedulea'||(field.key!=='contract_hours_per_week'&&!/^incentives\.\d+\.(number|days|start|end)$/.test(field.key)))} values={values[template.id] || {}} onChange={next => setValues(previous => ({ ...previous, [template.id]: next }))} known={{ 'contract.effectiveDate': on, 'contractor.company': person.company }} />
+          <ContractFields fields={template.fields.filter(field=>template.branch!=='schedulea'||!automaticField(field))} values={values[template.id] || {}} onChange={next => setValues(previous => ({ ...previous, [template.id]: next }))} known={{ 'contract.effectiveDate': on, 'contractor.company': person.company }} />
         </section>;
       })}
       <button className="contract-primary" disabled={busy || !schedule || !agreement || !routesReady}>{busy ? 'Preparing…' : 'Prepare signing package'}</button>

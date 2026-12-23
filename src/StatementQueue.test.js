@@ -500,3 +500,44 @@ test.each(['provider','automatic'])('Finalized separates %s approvals and return
   expect(screen.queryByText('Push to provider')).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'VDPs'})).toHaveAttribute('aria-pressed','true');
 });
+
+test('ADA and GoLink share a cycle and search but opening a matching recipient uses the owning division', async () => {
+  const ada = { id:'ada', code:'DIV_3', serviceType:'standard' };
+  const go = { id:'go', code:'DIV_3GL', serviceType:'standard' };
+  const switchService = jest.fn();
+  const { rerender } = render(<StatementQueue division={ada} divisions={[ada,go]} onStatementService={switchService} />);
+  const table = await screen.findByRole('table', { name:'VDP review queue' });
+  const goRow = (await within(table).findByText('GoLink')).closest('tr');
+  expect(within(table).getAllByText(payee.name)).toHaveLength(2);
+  expect(within(goRow).queryByRole('checkbox')).toBeNull();
+  fireEvent.click(within(goRow).getByRole('button',{ name:'Open VDP' }));
+  expect(switchService).toHaveBeenCalledWith(go.id, expect.objectContaining({cycleId:cycle.id,payeeKey:'provider:provider'}));
+  expect(global.fetch.mock.calls.some(([url])=>url.includes('/go/statement-queue?cycleId='+cycle.id))).toBe(true);
+  rerender(<StatementQueue division={ada} divisions={[ada]} onStatementService={switchService} />);
+  expect(within(table).queryByText('GoLink')).toBeNull();
+  expect(within(table).getAllByText(payee.name)).toHaveLength(1);
+});
+
+test('single program access does not request the sibling service', async () => {
+  const go = { id:'go', code:'DIV_3GL', serviceType:'standard' };
+  render(<StatementQueue division={go} divisions={[go,{id:'uber',code:'DIV_3U',serviceType:'uber'}]} onStatementService={jest.fn()} />);
+  await screen.findByText(payee.name);
+  expect(global.fetch.mock.calls.every(([url])=>url.includes('/go/'))).toBe(true);
+});
+
+test('a missing DART cycle starts each permitted program once, even for the same recipient', async () => {
+  const ada = {id:'ada',code:'DIV_3',serviceType:'standard'};
+  const go = {id:'go',code:'DIV_3GL',serviceType:'standard'};
+  const runs = [];
+  global.fetch = jest.fn(async (url,options) => {
+    if (url.includes('statement-options')) return response({cycles:[cycle],asOf:'2026-12-05'});
+    if (url.includes('statement-queue')) return response({rows:[],run:null});
+    if (url.endsWith('statement-runs')) {
+      runs.push([url.split('/').at(-2),JSON.parse(options.body)]);
+      return response({run:{id:'run',running:false,errors:[]}});
+    }
+    throw new Error('Unexpected path');
+  });
+  render(<StatementQueue division={ada} divisions={[ada,go]} onStatementService={jest.fn()} />);
+  await waitFor(()=>expect(runs).toEqual(['ada','go'].map(id=>[id,{cycleId:cycle.id,refresh:false}])));
+});

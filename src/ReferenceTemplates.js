@@ -3,7 +3,11 @@ import { api, apiCredentials, apiUrl } from './api';
 import { FormPage } from './ContractDocument';
 import { usePermissions } from './Permissions';
 
-const title = row => row.branch === 'schedulea' ? 'TUI Schedule A' : 'TUI Service Agreement';
+const title = row => {
+  if (row.financeId === 'div13-provider') return 'TUI Schedule A';
+  if (row.branch === 'schedulea') return row.name ? 'Schedule A · ' + row.name : 'TUI Schedule A';
+  return row.tuiMode === 'non_tui' ? 'Service Agreement' : 'TUI Service Agreement';
+};
 const clean = value => value.trim().replace(/\s+/g,' ');
 
 async function downloadPdf(path, name) {

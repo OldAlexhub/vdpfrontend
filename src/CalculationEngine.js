@@ -51,7 +51,7 @@ export default function CalculationEngine({ division, view, onViewChange, onSess
     } catch (error) { if (error.status === 401) onSessionExpired(); else setCreateError(error.message); }
     finally { setCreating(false); }
   }
-  const references = data ? [...data.schedules, ...data.agreements].filter((item) => item.source) : [];
+  const references = data ? [...data.schedules, ...data.agreements, ...(data.references || [])].filter((item) => item.source) : [];
   return <section className="calculation-engine" aria-labelledby="engine-title">
     <header className="engine-heading"><div><span className="section-kicker">RULES & RATES</span><h2 id="engine-title">Calculation Engine</h2></div><button className="refresh-divisions" onClick={() => setRevision((value) => value + 1)} disabled={state.loading}><Icon name="refresh" width="16" height="16" />Refresh engines</button></header>
     <div className="engine-context">{can('contracts.view') && onContracting && <button type="button" onClick={onContracting}>Open profile setup</button>}</div>
